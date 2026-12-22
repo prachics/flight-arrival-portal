@@ -68,7 +68,14 @@ describe('FlightPage', () => {
   afterEach(() => vi.useRealTimers());
 
   it('shows every field with its hint linked by aria-describedby', () => {
-    for (const id of ['flightNumber', 'arrivalDate', 'arrivalTime', 'numOfGuests', 'comments'])
+    for (const id of [
+      'airline',
+      'flightNumber',
+      'arrivalDate',
+      'arrivalTime',
+      'numOfGuests',
+      'comments',
+    ])
       expect(field(id).getAttribute('aria-describedby'), id).toBe(`${id}-hint`);
     expect(el.querySelector('#arrivalDate-hint')!.textContent).toContain(
       'On an overnight flight, this may be the day after you leave.',
@@ -138,6 +145,49 @@ describe('FlightPage', () => {
     link.dispatchEvent(click);
     expect(click.defaultPrevented).toBe(true);
     expect(document.activeElement).toBe(field('airline'));
+  });
+
+  it('airline suggestions: a datalist of full names labelled with their codes; free text still works', async () => {
+    const list = el.querySelector<HTMLDataListElement>(
+      `#${field('airline').getAttribute('list')}`,
+    )!;
+    const options = [...list.querySelectorAll('option')];
+    expect(options.length).toBeGreaterThan(40);
+    const american = options.find((o) => o.value === 'American Airlines')!;
+    expect(american.textContent!.trim()).toBe('AA');
+    expect(field('airline').hasAttribute('autocomplete')).toBe(false); // "off" can hide the list
+    expect(el.querySelector('#airline-hint')!.textContent).toContain(
+      'Not listed? Just type the airline name.',
+    );
+
+    fillValid();
+    type('airline', 'Island Hopper Air');
+    type('flightNumber', 'IH12');
+    leave('flightNumber');
+    continueButton().click();
+    await settle();
+    expect(summaryRows()[0]).toEqual(['Airline', 'Island Hopper Air']);
+    expect(el.querySelector('.review-warning')).toBeNull();
+  });
+
+  it('airline mismatch: warns after leaving the flight number, never blocks, and repeats on review', async () => {
+    fillValid();
+    type('airline', 'delta airlines');
+    leave('flightNumber');
+    await settle();
+    expect(el.querySelector('#flightNumber-warning')!.textContent).toContain(
+      'AA flight numbers are usually American Airlines.',
+    );
+    expect(field('flightNumber').getAttribute('aria-describedby')).toBe(
+      'flightNumber-hint flightNumber-warning',
+    );
+
+    continueButton().click();
+    await settle();
+    expect(heading().textContent).toBe('Check your details');
+    expect(el.querySelector('.review-warning')!.textContent).toContain(
+      'partner airlines sometimes share flights',
+    );
   });
 
   it('a warning shows after leaving the field and does not block Continue', async () => {

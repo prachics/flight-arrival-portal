@@ -2,6 +2,8 @@
 // Copy comes from docs/design/README.md. No Date objects are used for the guest's values, so a
 // time zone can never shift the arrival date.
 
+import { airlineForFlightNumber, findAirline } from './airlines';
+
 export type FlightField =
   'airline' | 'flightNumber' | 'arrivalDate' | 'arrivalTime' | 'numOfGuests' | 'comments';
 
@@ -98,10 +100,20 @@ export function flightWarnings(v: FlightFormValue, today: string): FieldMessage[
     if (!invalid.has(field)) warnings.push({ field, message });
   };
 
-  if (!TYPICAL_FLIGHT.test(normalizeFlightNumber(v.flightNumber)))
+  const flight = normalizeFlightNumber(v.flightNumber);
+  const usual = airlineForFlightNumber(flight);
+  const entered = findAirline(v.airline);
+  if (!TYPICAL_FLIGHT.test(flight))
     add(
       'flightNumber',
       "This doesn't look like a typical flight number, like AA1234. Check your booking.",
+    );
+  // Only when both are recognised and differ: an unlisted airline or code never warns.
+  else if (usual && entered && usual !== entered)
+    add(
+      'flightNumber',
+      `${usual.code} flight numbers are usually ${usual.name}. Check that both match your booking. ` +
+        'If they do, you can continue, as partner airlines sometimes share flights.',
     );
 
   // ISO dates compare correctly as strings.

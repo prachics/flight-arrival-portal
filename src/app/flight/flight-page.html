@@ -44,16 +44,26 @@
         <div class="row2">
           <div class="field">
             <label for="airline">Airline</label>
+            <p class="hint" id="airline-hint">
+              Start typing to see suggestions. Not listed? Just type the airline name.
+            </p>
+            <!-- No autocomplete="off": some browsers then hide the suggestion list. -->
             <input
               id="airline"
               class="input"
               type="text"
               formControlName="airline"
-              autocomplete="off"
+              list="airline-options"
               [class.invalid]="errorFor('airline')"
               [attr.aria-invalid]="errorFor('airline') ? true : null"
               [attr.aria-describedby]="describedBy('airline')"
             />
+            <!-- Picking a suggestion fills in the full name. The code is the label, so browsers that search labels match it too. -->
+            <datalist id="airline-options">
+              @for (airline of airlines; track airline.code) {
+                <option [value]="airline.name">{{ airline.code }}</option>
+              }
+            </datalist>
             @if (errorFor('airline'); as message) {
               <p class="err" id="airline-error">
                 <svg class="i" aria-hidden="true"><use href="#alert" /></svg>

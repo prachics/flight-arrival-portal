@@ -27,6 +27,7 @@ import {
   formatArrivalTime,
   localToday,
 } from './flight-rules';
+import { AIRLINE_SUGGESTIONS } from './airlines';
 import { FlightSubmission, readMarker } from './flight-submission';
 
 export const FLIGHT_TITLE = 'Your arrival flight – Flight Arrival Details';
@@ -62,6 +63,7 @@ const TITLES: Record<Screen, string> = {
 const NO_STEPS: Screen[] = ['success', 'already', 'no-token', 'refused'];
 
 const HINTS: Partial<Record<FlightField, string>> = {
+  airline: 'airline-hint',
   flightNumber: 'flightNumber-hint',
   arrivalDate: 'arrivalDate-hint',
   arrivalTime: 'arrivalTime-hint',
@@ -103,6 +105,7 @@ export class FlightPage {
   protected readonly copyStatus = signal('');
   protected readonly canCopy = typeof navigator.clipboard?.writeText === 'function';
   protected readonly sendingText = SENDING_TEXT;
+  protected readonly airlines = AIRLINE_SUGGESTIONS;
   /**
    * Errors on screen. None until the first Continue. After that, a shown error updates or clears
    * as the guest types, and a field that becomes invalid shows its error when the guest leaves it.

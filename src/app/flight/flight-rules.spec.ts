@@ -153,7 +153,7 @@ describe('flightWarnings (never errors)', () => {
 
   it('typical flight numbers do not warn, including digit designators and leading zeros', () => {
     for (const flightNumber of ['AA1', 'U2 2451', '3U8633', 'BA-0012', 'AAL1234', 'DL 123A'])
-      expect(warningsFor({ flightNumber }), flightNumber).toEqual([]);
+      expect(warningsFor({ airline: 'Island Hopper Air', flightNumber }), flightNumber).toEqual([]);
   });
 
   it('unusual flight numbers warn but stay valid', () => {
@@ -163,6 +163,39 @@ describe('flightWarnings (never errors)', () => {
         "This doesn't look like a typical flight number, like AA1234. Check your booking.",
       ]);
     }
+  });
+
+  describe('airline mismatch', () => {
+    const MISMATCH =
+      'AA flight numbers are usually American Airlines. Check that both match your booking. ' +
+      'If they do, you can continue, as partner airlines sometimes share flights.';
+
+    it('warns when the code belongs to a different listed airline', () => {
+      expect(warningsFor({ airline: 'Delta Air Lines' })).toEqual([MISMATCH]);
+      expect(warningsFor({ airline: 'Spirit', flightNumber: 'b6 0123' })).toEqual([
+        expect.stringContaining('B6 flight numbers are usually JetBlue.'),
+      ]);
+    });
+
+    it('no warning for the same airline however it is typed, or for the flight number format', () => {
+      for (const airline of ['american', 'AMERICAN AIRLINES', ' American  Airlines ', 'AA'])
+        expect(warningsFor({ airline }), airline).toEqual([]);
+      for (const flightNumber of ['aa 0123', 'AA-12', ' aa1234 '])
+        expect(warningsFor({ flightNumber }), flightNumber).toEqual([]);
+      expect(warningsFor({ airline: 'jetblue', flightNumber: 'B6123' })).toEqual([]);
+    });
+
+    it('no warning for an unlisted airline, an unknown code or a three-letter designator', () => {
+      expect(warningsFor({ airline: 'Island Hopper Air' })).toEqual([]);
+      expect(warningsFor({ airline: 'Delta Air Lines', flightNumber: 'ZZ123' })).toEqual([]);
+      expect(warningsFor({ airline: 'Delta Air Lines', flightNumber: 'AAL123' })).toEqual([]);
+    });
+
+    it('an unusual flight number gets only the format warning', () => {
+      expect(warningsFor({ airline: 'Delta Air Lines', flightNumber: 'AA12345' })).toEqual([
+        "This doesn't look like a typical flight number, like AA1234. Check your booking.",
+      ]);
+    });
   });
 
   it('a field with a hard error gets no warning', () => {
