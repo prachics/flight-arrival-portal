@@ -138,6 +138,12 @@ Style rules (GOV.UK Design System and NN/g guidance):
 - Under the button: "Use the email and password you were given."
 - Wrong email or password: "Email or password is incorrect. Check them and try again."
 - Too many attempts: "Too many attempts. Please wait a few minutes and try again."
+- Empty email: "Enter your email address"
+- Email format: "Enter an email address in the correct format, like name@example.com"
+- Empty password: "Enter your password"
+- No connection: "Can't connect right now. Check your internet connection and try again."
+- Anything else: "Something went wrong. Try again in a few minutes."
+- Button while signing in: "Signing in…"
 - Link: "About this site"
 
 **Form**

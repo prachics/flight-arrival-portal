@@ -12,8 +12,8 @@ Built by Prachi Saibewar as a coding assessment for Monster Reservations Group. 
 
 In development.
 
-- **Done:** project setup, build configurations, continuous integration, [UX design](docs/design/README.md).
-- **In progress:** sign-in, the flight details form and submission handling.
+- **Done:** project setup, build configurations, continuous integration, [UX design](docs/design/README.md), sign-in and the protected route.
+- **In progress:** the flight details form and submission handling.
 
 The live URL and reviewer instructions will be added at release.
 
@@ -29,7 +29,7 @@ npm start      # http://localhost:4200
 
 ### Local sign-in
 
-Sign-in will use the project's live Firebase Authentication service, including when the app runs locally. There is no offline or bypass login. Self-registration is disabled, so you need an account created by the project owner. Reviewer credentials are shared privately and are never stored in this repository.
+Sign-in uses the project's live Firebase Authentication service, including when the app runs locally. There is no offline or bypass login. Self-registration is disabled, so you need an account created by the project owner. Reviewer credentials are shared privately and are never stored in this repository. A sign-in lasts until the browser tab is closed ([ADR-001](docs/architecture.md)).
 
 ## Scripts
 

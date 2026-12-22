@@ -1,1 +1,324 @@
-/* You can add global styles to this file, and also import other style files */
+/* Design tokens and base styles. Source of truth: docs/design/README.md (contrast ratios listed there). */
+:root {
+  --green-800: #1f4d1c;
+  --green-700: #2a6226;
+  --green-50: #eaf4e8;
+  --text: #1f2937;
+  --muted: #4b5563;
+  --border: #6b7280;
+  --line: #e5e7eb;
+  --page: #faf8f4;
+  --surface: #ffffff;
+  --error: #b42318;
+  --error-text: #8f1d14;
+  --error-bg: #fef3f2;
+  --focus: #1d4ed8;
+  --radius: 10px;
+  --font: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font);
+  font-size: 17px;
+  line-height: 1.5;
+  color: var(--text);
+  background: var(--page);
+}
+
+/* Focus: 2 px ring with a 3 px gap, on every focusable element. */
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+
+.visually-hidden {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+svg.i {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* ---- shell ---- */
+.appbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 64px;
+  padding: 8px 16px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 700;
+  color: var(--green-800);
+}
+.brand .mark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--green-50);
+  color: var(--green-700);
+}
+main {
+  max-width: 688px;
+  margin: 0 auto;
+  padding: 20px 16px 32px;
+}
+.checking {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding-top: 25vh;
+  color: var(--muted);
+}
+.checking p {
+  margin: 0;
+}
+
+/* ---- content ---- */
+.card {
+  padding: 24px 20px;
+  background: var(--surface);
+  border-radius: var(--radius);
+  box-shadow:
+    0 1px 3px rgb(0 0 0 / 0.06),
+    0 1px 2px rgb(0 0 0 / 0.04);
+}
+h1 {
+  margin: 0 0 8px;
+  font-size: 25px;
+  line-height: 1.25;
+  color: var(--green-800);
+}
+.lead {
+  margin: 0 0 20px;
+}
+.small {
+  margin: 0;
+  font-size: 15px;
+  color: var(--muted);
+}
+.need-title {
+  margin-bottom: 8px;
+}
+.need-title b {
+  color: var(--text);
+}
+.need-list {
+  margin: 0 0 22px;
+  padding-left: 20px;
+}
+.help {
+  margin-top: 8px;
+}
+.after-button {
+  margin-top: 16px;
+}
+
+/* ---- fields ---- */
+.field {
+  margin-bottom: 22px;
+}
+label {
+  display: block;
+  margin-bottom: 2px;
+  font-weight: 600;
+}
+.input {
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 12px;
+  font: inherit;
+  color: var(--text);
+  background: #fff;
+  border: 1.5px solid var(--border);
+  border-radius: 8px;
+}
+.input:focus-visible {
+  outline: none;
+  border-color: var(--focus);
+  box-shadow:
+    0 0 0 3px #fff,
+    0 0 0 5px var(--focus);
+}
+.input.invalid {
+  border: 2px solid var(--error);
+}
+.pw {
+  display: flex;
+  gap: 8px;
+}
+.pw .input {
+  flex: 1;
+}
+.err {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 8px 0 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--error);
+}
+
+/* ---- buttons ---- */
+.btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 52px;
+  padding: 12px 16px;
+  font: inherit;
+  font-weight: 700;
+  border: 2px solid var(--green-700);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.btn.primary {
+  color: #fff;
+  background: var(--green-700);
+}
+.btn:disabled {
+  cursor: progress;
+}
+.btn-sm {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 8px 14px;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+  background: #fff;
+  border: 1.5px solid var(--border);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.btn-sm[aria-pressed='true'] {
+  background: var(--green-50);
+  border-color: var(--green-700);
+}
+.spinner {
+  width: 18px;
+  height: 18px;
+  border: 3px solid rgb(255 255 255 / 0.45);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+}
+.spinner.large {
+  width: 36px;
+  height: 36px;
+  border-width: 4px;
+  border-color: var(--green-50);
+  border-top-color: var(--green-700);
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation: none;
+  }
+}
+
+/* ---- alerts ---- */
+.alert {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 20px;
+  padding: 14px;
+  font-size: 16px;
+  border-radius: 8px;
+}
+.alert.error {
+  color: var(--error-text);
+  background: var(--error-bg);
+  border: 2px solid var(--error);
+}
+.alert.error > svg {
+  width: 22px;
+  height: 22px;
+  margin-top: 1px;
+  color: var(--error);
+}
+.alert h2 {
+  margin: 0 0 4px;
+  font-size: 17px;
+}
+.alert p {
+  margin: 0;
+}
+.alert ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+.alert a {
+  font-weight: 600;
+  color: inherit;
+}
+
+/* ---- about ---- */
+.about {
+  margin: 16px 0 8px;
+  font-size: 15px;
+  text-align: center;
+  color: var(--muted);
+}
+.about summary {
+  display: inline-block;
+  min-height: 44px;
+  padding: 10px 4px;
+  font-weight: 600;
+  color: var(--green-700);
+  text-decoration: underline;
+  cursor: pointer;
+}
+.about p {
+  max-width: 480px;
+  margin: 4px auto 0;
+}
+
+@media (min-width: 1024px) {
+  main {
+    padding-top: 32px;
+  }
+  .card {
+    padding: 32px;
+  }
+}

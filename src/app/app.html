@@ -1,2 +1,20 @@
-<h1>Flight Arrival Details</h1>
-<router-outlet />
+<header class="appbar">
+  <span class="brand">
+    <span class="mark"
+      ><svg class="i" aria-hidden="true"><use href="#plane" /></svg
+    ></span>
+    Flight Arrival Details
+  </span>
+  @if (auth.uid()) {
+    <button type="button" class="btn-sm" (click)="signOut()">Sign out</button>
+  }
+</header>
+<main>
+  @if (!auth.ready()) {
+    <div class="checking">
+      <span class="spinner large" aria-hidden="true"></span>
+      <p role="status">Checking your sign-in…</p>
+    </div>
+  }
+  <router-outlet />
+</main>
