@@ -34,3 +34,10 @@ jobs:
         run: |
           cp src/environments/challenge.local.example.ts src/environments/challenge.local.ts
           npm run build:prod
+      - name: Production bundle calls the real endpoint and contains no mock code or demo banner
+        run: |
+          grep -rq 'https://us-central1-crm-sdk.cloudfunctions.net/flightInfoChallenge' dist/flight-arrival-portal/browser
+          if grep -rlE 'Demo mode|mock-api|mock-token' dist/flight-arrival-portal/browser; then
+            echo "::error::Mock code or the demo banner is in the production bundle"
+            exit 1
+          fi

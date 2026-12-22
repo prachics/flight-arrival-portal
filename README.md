@@ -47,9 +47,13 @@ Sign-in uses the project's live Firebase Authentication service, including when 
 
 | Configuration | Used for            | Submissions (by design)            | Token                                 |
 | ------------- | ------------------- | ---------------------------------- | ------------------------------------- |
-| `development` | local development   | mocked                             | not needed                            |
+| `development` | local development   | mocked, with a visible demo banner | not needed                            |
 | `uat`         | preview deployments | mocked, with a visible demo banner | not needed                            |
 | `production`  | the live site only  | sent to the assessment API         | `src/environments/challenge.local.ts` |
+
+## Trying the outcomes in mock mode
+
+In the development and uat builds, add `?mock=<name>` to the flight page URL after signing in (for example `/flight?mock=reject`) to choose the mock answer: `success` (the default), `reject`, `invalid` (400), `refused` (401), `server` (500), `network`, `timeout` (no answer; the 20-second timeout applies) or `malformed`. For offline, use the browser's developer tools (Network → Offline). Nothing is sent anywhere.
 
 ## Challenge token
 
@@ -63,7 +67,7 @@ npm run build:prod
 
 Without that file the production build fails on purpose.
 
-**Building is not submitting.** Building or serving the production configuration does not contact the assessment API. The application sends a request only when a signed-in user submits the form in a production build (submission flow in progress). Automated tests and CI never call the API.
+**Building is not submitting.** Building or serving the production configuration does not contact the assessment API. The application sends a request only when a signed-in user selects Confirm and send in a production build. Automated tests and CI never call the API.
 
 **The token is not secret in the deployed application.** The browser calls the assessment API directly, so the token is part of the production JavaScript bundle and every request, where any user of the site can read it. Firebase Authentication controls access to the application's screens, not to the API. See [docs/security.md](docs/security.md) for the reasoning and the production alternative.
 

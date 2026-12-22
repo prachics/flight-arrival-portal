@@ -95,30 +95,34 @@ One request at a time: submit and Sign out are disabled while it is in flight. N
 | 2xx **and** the verified success body | success | 7 | n/a |
 | 2xx **and** the verified rejection body | not accepted | 9 | kept |
 | 2xx with any other body | uncertain | 8 | kept |
-| 400, 422 | not accepted | 9 | kept |
-| 401, 403 | setup problem: request was sent, token refused | 11 (variant copy) | kept |
+| 400, 422 | couldn't be submitted | 9 (variant copy) | kept |
+| 401, 403 | setup problem: request was sent, token likely refused | 11 (variant copy) | kept |
 | 408, 409, 429, any other status, 5xx, network error (status 0), timeout | uncertain | 8 | kept |
 
-- The success and rejection bodies are **expected** to be `true` and `false`. This is not yet verified, and is confirmed in the controlled live check before release. Until then, anything else maps to uncertain, never to success.
+- The success and rejection bodies are **expected** to be `true` and `false`. This is not yet verified, and is confirmed in the controlled live check before release. Until then, anything else maps to uncertain, never to success. A body counts only if it parses as the JSON boolean (surrounding whitespace allowed).
+- **Conservative until the contract is verified (Issue 8).** A 400/422 does not prove the details were rejected, and a 401/403 does not prove nothing was processed. No outcome that follows a sent request says "nothing was sent" or "nothing was saved".
+- If the guest signs out, or a different user signs in, while a request is in flight, the answer is discarded: nothing is saved and no outcome is shown, and the page returns to sign-in.
 - Firebase session expiry is handled by the route guard and the auth-state listener before a request is sent. It is never inferred from the API's status code, because the API does not see the Firebase session.
 
 ## Refresh and navigation
 
-- While a request is in flight, `beforeunload` asks the browser to show its own "Leave site?" prompt.
+- While a request is in flight, `beforeunload` asks the browser to show its own "Leave site?" prompt. This is **best effort**: browsers may skip it (no earlier interaction, some mobile browsers, a killed tab). The refresh marker below is the real safeguard.
 - sessionStorage key `fap.submission` = `{ uid, status: "in-progress" | "submitted", at: ISO timestamp }`. It holds no flight details.
 
 | Event | Flag |
 |---|---|
-| About to send | write `in-progress` |
+| About to send (after the offline and token checks) | write `in-progress` |
 | success | write `submitted` with the time |
-| not accepted, setup problem | remove |
-| uncertain | keep `in-progress`, so a refresh shows uncertain again |
+| not accepted, couldn't be submitted, setup problem (401/403), uncertain | keep `in-progress`: the request may have been recorded, so a refresh shows uncertain |
+| offline, token missing | unchanged: nothing was sent |
 | Sign out, or a different `uid` signed in | remove |
 
 - When the flight page loads:
   - `submitted` → **Already submitted** ("Submitted Tue, Dec 22 at 2:41 PM").
-  - `in-progress` → **Uncertain**, never the form, so a refresh can't quietly resubmit.
-- Trade-off: flight details are never stored. After a refresh, the uncertain screen has no summary, and Try again opens an empty form.
+  - `in-progress` → **Uncertain**, never the form, so a refresh doesn't quietly lead to a resubmission. This works only when the browser allows session storage (see below).
+- Trade-off: flight details are never stored. After a refresh, the uncertain screen has no summary, and Try again opens an empty form; the guest must complete it and pass review again. An empty review is never shown.
+- If storage is blocked or full, the marker is skipped and sending still works; the in-memory state still allows only one request at a time. A malformed or unreadable marker counts as none. **Then a reload shows the empty form again, with no duplicate warning**, and no screen claims otherwise: the app never says a reload is safe, and the uncertain screen states the duplicate risk before the guest can reload.
+- **Client-side protection is not idempotency.** The marker, the single in-flight request and the disabled buttons only prevent accidental resubmission in this tab. A new tab, another device, or signing out and back in can send the same details again. Only the server can deduplicate, and the assessment API offers no idempotency key, so none is added.
 
 ## Representative contact
 
@@ -186,11 +190,17 @@ Style rules (GOV.UK Design System and NN/g guidance):
 - Buttons: "Confirm and send" · "Edit details"
 - Submitting: "Submitting…" · status "Sending your details. Please keep this page open."
 
+- Retry warning on review (after an uncertain outcome, or a refresh while sending): "Your earlier attempt may have been received" · "If you send again, your details may be sent twice. If you're not sure, contact your vacation representative first."
+
 **Outcomes**
-- Success: "You're all set" · "We've received your flight details." · "There's nothing else you need to do." · button "Sign out". (Never mention pickup or transfers.)
-- Uncertain: "We couldn't confirm that your details were received." · "Please contact your vacation representative to check before trying again." · "If you try again, your details may be sent twice." · secondary button "Try again"
-- Not accepted: "Your details were not accepted" · "Check them and try again. Everything you entered has been kept. If they're correct, contact your vacation representative." · button "Edit details"
-- Offline: "You appear to be offline" · "Nothing was sent. Check your internet connection and try again. Everything you entered has been kept." · button "Try again"
+- Success: "You're all set" · "We've received your flight details." · "There's nothing else you need to do." · buttons "Copy flight summary" (only while the details are in memory and the browser allows copying) and "Sign out". Copy status: "Flight summary copied." or "Couldn't copy. You can select the details above and copy them instead." (Never mention pickup or transfers.)
+- Uncertain: "We couldn't confirm that your details were received." · "Please contact your vacation representative to check before trying again." · "If you try again, your details may be sent twice." · secondary button "Try again", which returns to review
+- Not accepted (2xx rejection body): "Your details were not accepted" · "Check them and try again. Everything you entered has been kept. If they're correct, contact your vacation representative." · button "Edit details"
+- Couldn't be submitted (400, 422): "Your details couldn't be submitted" · "Something in them wasn't accepted. Everything you entered has been kept. Check your details and try again. If they're correct, contact your vacation representative." · button "Edit details"
+- Offline: "You appear to be offline" · "Nothing was sent. Check your internet connection and try again. Everything you entered has been kept." · button "Try again", which returns to review
 - Setup problem, token missing: "This page isn't set up correctly" · "Nothing was sent. This isn't something you can fix. Please contact your vacation representative."
-- Setup problem, 401/403: "We couldn't submit your details because of a setup problem." · "Please contact your vacation representative."
+- Setup problem, 401/403: "We couldn't complete your submission because of a setup problem." · "This isn't something you can fix. Please contact your vacation representative."
 - Already submitted: "Already submitted" · "Submitted {Ddd, Mon D} at {h:mm AM/PM}" · "There's nothing else you need to do. If something is wrong, contact your vacation representative."
+
+**Demo builds** (development and uat only)
+- Banner under the header: "Demo mode: nothing you submit is sent."

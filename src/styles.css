@@ -15,6 +15,9 @@
   --warn: #a15c07;
   --warn-text: #5c3a00;
   --warn-bg: #fff8e6;
+  --info: #2f55a8;
+  --info-text: #1e3a8a;
+  --info-bg: #eef4ff;
   --focus: #1d4ed8;
   --radius: 10px;
   --font: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
@@ -216,8 +219,13 @@ label {
   color: #fff;
   background: var(--green-700);
 }
-.btn:disabled {
+.btn:disabled,
+.btn.busy {
   cursor: progress;
+}
+.btn-sm:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
 }
 .btn-sm {
   display: inline-flex;
@@ -279,15 +287,40 @@ label {
   background: var(--error-bg);
   border: 2px solid var(--error);
 }
-.alert.error > svg {
+.alert > svg {
+  flex: none;
   width: 22px;
   height: 22px;
   margin-top: 1px;
+}
+.alert.error > svg {
   color: var(--error);
 }
+.alert.warning {
+  color: var(--warn-text);
+  background: var(--warn-bg);
+  border: 2px solid var(--warn);
+}
+.alert.warning > svg {
+  color: var(--warn);
+}
+.alert.info {
+  color: var(--info-text);
+  background: var(--info-bg);
+  border: 2px solid var(--info);
+}
+.alert.info > svg {
+  color: var(--info);
+}
+.alert h1,
 .alert h2 {
   margin: 0 0 4px;
   font-size: 17px;
+  line-height: 1.4;
+  color: inherit;
+}
+.alert.setup {
+  margin: 0;
 }
 .alert p {
   margin: 0;
@@ -422,6 +455,58 @@ textarea.input {
 }
 .review-warning {
   margin: -4px 0 20px;
+}
+.sending,
+.duplicate-risk {
+  margin: 12px 0;
+}
+.sending {
+  text-align: center;
+}
+.copy-status:not(:empty) {
+  margin-top: 12px;
+}
+
+/* ---- outcomes ---- */
+.hero {
+  margin: -24px -20px 20px;
+  padding: 28px 20px 22px;
+  text-align: center;
+  background: var(--green-50);
+  border-radius: var(--radius) var(--radius) 0 0;
+}
+.hero .ok {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 72px;
+  height: 72px;
+  margin-bottom: 12px;
+  color: #fff;
+  background: var(--green-700);
+  border-radius: 50%;
+}
+.hero .ok svg {
+  width: 38px;
+  height: 38px;
+  stroke-width: 3;
+}
+.hero h1 {
+  margin-bottom: 6px;
+  font-size: 28px;
+}
+.hero p {
+  margin: 0;
+}
+.demo-banner {
+  margin: 0;
+  padding: 8px 16px;
+  font-size: 15px;
+  font-weight: 600;
+  text-align: center;
+  color: var(--info-text);
+  background: var(--info-bg);
+  border-bottom: 1px solid var(--info);
 }
 .counter {
   margin: 6px 0 0;
@@ -561,6 +646,9 @@ textarea.input {
   }
   .card {
     padding: 32px;
+  }
+  .hero {
+    margin: -32px -32px 24px;
   }
   .with-aside {
     display: grid;

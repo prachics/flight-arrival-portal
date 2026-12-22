@@ -6,9 +6,14 @@
     Flight Arrival Details
   </span>
   @if (auth.uid()) {
-    <button type="button" class="btn-sm" (click)="signOut()">Sign out</button>
+    <button type="button" class="btn-sm" [disabled]="submission.inFlight()" (click)="signOut()">
+      Sign out
+    </button>
   }
 </header>
+@if (demoBanner) {
+  <p class="demo-banner">{{ demoBanner }}</p>
+}
 <main>
   @if (!auth.ready()) {
     <div class="checking">

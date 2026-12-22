@@ -1,3 +1,6 @@
+<!-- One polite live region for the whole page: "Sending…", then the outcome heading. -->
+<p class="visually-hidden" aria-live="polite">{{ announcement() }}</p>
+
 @if (step() === 'form') {
   <div class="with-aside">
     <div class="card">
@@ -219,69 +222,248 @@
     </ul>
     <p><b>Need help?</b> Contact your vacation representative.</p>
   </ng-template>
-} @else if (payload(); as p) {
+} @else {
   <div class="card">
-    <ol class="steps" aria-label="Progress">
-      <li class="done">
-        <span class="dot"
-          ><svg class="i" aria-hidden="true"><use href="#check" /></svg></span
-        >Flight<span class="visually-hidden"> (completed)</span>
-      </li>
-      <li class="cur" aria-current="step"><span class="dot">2</span>Review</li>
-      <li><span class="dot">3</span>Done</li>
-    </ol>
-    <h1 tabindex="-1" #heading>Check your details</h1>
-    <p class="lead">
-      Make sure everything matches your booking. Your details are not sent until you select Confirm
-      and send.
-    </p>
+    @if (showSteps()) {
+      <ol class="steps" aria-label="Progress">
+        <li class="done">
+          <span class="dot"
+            ><svg class="i" aria-hidden="true"><use href="#check" /></svg></span
+          >Flight<span class="visually-hidden"> (completed)</span>
+        </li>
+        <li class="cur" aria-current="step"><span class="dot">2</span>Review</li>
+        <li><span class="dot">3</span>Done</li>
+      </ol>
+    }
 
-    <dl class="sum">
-      <div>
-        <dt>
-          <svg class="i" aria-hidden="true"><use href="#plane" /></svg>Airline
-        </dt>
-        <dd>{{ p.airline }}</dd>
-      </div>
-      <div>
-        <dt>
-          <svg class="i" aria-hidden="true"><use href="#tag" /></svg>Flight number
-        </dt>
-        <dd>{{ p.flightNumber }}</dd>
-      </div>
-      <div>
-        <dt>
-          <svg class="i" aria-hidden="true"><use href="#cal" /></svg>Arrival
-        </dt>
-        <dd>
-          {{ formatDate(p.arrivalDate) }}
-          <span class="sub">{{ formatTime(p.arrivalTime) }} local time</span>
-        </dd>
-      </div>
-      <div>
-        <dt>
-          <svg class="i" aria-hidden="true"><use href="#users" /></svg>People
-        </dt>
-        <dd>{{ p.numOfGuests }}</dd>
-      </div>
+    @switch (step()) {
+      @case ('review') {
+        <h1 tabindex="-1" #heading>Check your details</h1>
+        <p class="lead">
+          Make sure everything matches your booking. Your details are not sent until you select
+          Confirm and send.
+        </p>
+
+        @if (retryWarning()) {
+          <div class="alert warning">
+            <svg class="i" aria-hidden="true"><use href="#warn" /></svg>
+            <div>
+              <h2>Your earlier attempt may have been received</h2>
+              <p>
+                If you send again, your details may be sent twice. If you're not sure, contact your
+                vacation representative first.
+              </p>
+            </div>
+          </div>
+        }
+
+        @if (payload(); as p) {
+          <ng-container
+            [ngTemplateOutlet]="rows"
+            [ngTemplateOutletContext]="{ $implicit: p, all: true }"
+          />
+        }
+
+        @for (warning of warnings(); track warning.field) {
+          <p class="wmsg review-warning">
+            <svg class="i" aria-hidden="true"><use href="#warn" /></svg>
+            <span><span class="visually-hidden">Warning: </span>{{ warning.message }}</span>
+          </p>
+        }
+
+        <div class="actions">
+          <!-- Same button while sending, so focus stays on it; aria-disabled keeps it focusable. -->
+          <button
+            type="button"
+            class="btn primary"
+            [class.busy]="submission.inFlight()"
+            [attr.aria-disabled]="submission.inFlight() || null"
+            (click)="confirm()"
+          >
+            @if (submission.inFlight()) {
+              <span class="spinner" aria-hidden="true"></span>Submitting…
+            } @else {
+              Confirm and send
+            }
+          </button>
+          @if (!submission.inFlight()) {
+            <button type="button" class="btn secondary" (click)="edit()">Edit details</button>
+          }
+        </div>
+        @if (submission.inFlight()) {
+          <p class="small sending">{{ sendingText }}</p>
+        }
+      }
+
+      @case ('success') {
+        <div class="hero">
+          <span class="ok"
+            ><svg class="i" aria-hidden="true"><use href="#check" /></svg
+          ></span>
+          <h1 tabindex="-1" #heading>You're all set</h1>
+          <p>We've received your flight details.</p>
+        </div>
+        @if (payload(); as p) {
+          <ng-container [ngTemplateOutlet]="rows" [ngTemplateOutletContext]="{ $implicit: p }" />
+        }
+        <p class="lead">There's nothing else you need to do.</p>
+        <div class="actions">
+          @if (payload() && canCopy) {
+            <button type="button" class="btn secondary" (click)="copySummary()">
+              Copy flight summary
+            </button>
+          }
+          <button type="button" class="btn secondary" (click)="signOut()">Sign out</button>
+        </div>
+        <p class="small copy-status" role="status">{{ copyStatus() }}</p>
+      }
+
+      @case ('already') {
+        <div class="hero">
+          <span class="ok"
+            ><svg class="i" aria-hidden="true"><use href="#check" /></svg
+          ></span>
+          <h1 tabindex="-1" #heading>Already submitted</h1>
+          <p>Submitted {{ submittedAt() }}</p>
+        </div>
+        <p class="lead">
+          There's nothing else you need to do. If something is wrong, contact your vacation
+          representative.
+        </p>
+        <button type="button" class="btn secondary" (click)="signOut()">Sign out</button>
+      }
+
+      @case ('uncertain') {
+        <div class="alert warning">
+          <svg class="i" aria-hidden="true"><use href="#warn" /></svg>
+          <div>
+            <h1 tabindex="-1" #heading>We couldn't confirm that your details were received.</h1>
+            <p>Please contact your vacation representative to check before trying again.</p>
+          </div>
+        </div>
+        @if (payload(); as p) {
+          <ng-container [ngTemplateOutlet]="rows" [ngTemplateOutletContext]="{ $implicit: p }" />
+        }
+        <p class="small duplicate-risk">If you try again, your details may be sent twice.</p>
+        <button type="button" class="btn secondary" (click)="tryAgain()">Try again</button>
+      }
+
+      @case ('rejected') {
+        <div class="alert error">
+          <svg class="i" aria-hidden="true"><use href="#alert" /></svg>
+          <div>
+            <h1 tabindex="-1" #heading>Your details were not accepted</h1>
+            <p>
+              Check them and try again. Everything you entered has been kept. If they're correct,
+              contact your vacation representative.
+            </p>
+          </div>
+        </div>
+        @if (payload(); as p) {
+          <ng-container [ngTemplateOutlet]="rows" [ngTemplateOutletContext]="{ $implicit: p }" />
+        }
+        <button type="button" class="btn primary" (click)="edit()">Edit details</button>
+      }
+
+      @case ('failed') {
+        <div class="alert error">
+          <svg class="i" aria-hidden="true"><use href="#alert" /></svg>
+          <div>
+            <h1 tabindex="-1" #heading>Your details couldn't be submitted</h1>
+            <p>
+              Something in them wasn't accepted. Everything you entered has been kept. Check your
+              details and try again. If they're correct, contact your vacation representative.
+            </p>
+          </div>
+        </div>
+        @if (payload(); as p) {
+          <ng-container [ngTemplateOutlet]="rows" [ngTemplateOutletContext]="{ $implicit: p }" />
+        }
+        <button type="button" class="btn primary" (click)="edit()">Edit details</button>
+      }
+
+      @case ('offline') {
+        <div class="alert info">
+          <svg class="i" aria-hidden="true"><use href="#wifioff" /></svg>
+          <div>
+            <h1 tabindex="-1" #heading>You appear to be offline</h1>
+            <p>
+              Nothing was sent. Check your internet connection and try again. Everything you entered
+              has been kept.
+            </p>
+          </div>
+        </div>
+        @if (payload(); as p) {
+          <ng-container [ngTemplateOutlet]="rows" [ngTemplateOutletContext]="{ $implicit: p }" />
+        }
+        <button type="button" class="btn primary" (click)="tryAgain()">Try again</button>
+      }
+
+      @case ('no-token') {
+        <div class="alert error setup">
+          <svg class="i" aria-hidden="true"><use href="#alert" /></svg>
+          <div>
+            <h1 tabindex="-1" #heading>This page isn't set up correctly</h1>
+            <p>
+              Nothing was sent. This isn't something you can fix. Please contact your vacation
+              representative.
+            </p>
+          </div>
+        </div>
+      }
+
+      @case ('refused') {
+        <div class="alert error setup">
+          <svg class="i" aria-hidden="true"><use href="#alert" /></svg>
+          <div>
+            <h1 tabindex="-1" #heading>
+              We couldn't complete your submission because of a setup problem.
+            </h1>
+            <p>This isn't something you can fix. Please contact your vacation representative.</p>
+          </div>
+        </div>
+      }
+    }
+  </div>
+}
+
+<!-- Review shows every field; outcome screens show the four key rows. -->
+<ng-template #rows let-p let-all="all">
+  <dl class="sum">
+    <div>
+      <dt>
+        <svg class="i" aria-hidden="true"><use href="#plane" /></svg>Airline
+      </dt>
+      <dd>{{ p.airline }}</dd>
+    </div>
+    <div>
+      <dt>
+        <svg class="i" aria-hidden="true"><use href="#tag" /></svg>Flight number
+      </dt>
+      <dd>{{ p.flightNumber }}</dd>
+    </div>
+    <div>
+      <dt>
+        <svg class="i" aria-hidden="true"><use href="#cal" /></svg>Arrival
+      </dt>
+      <dd>
+        {{ formatDate(p.arrivalDate) }}
+        <span class="sub">{{ formatTime(p.arrivalTime) }} local time</span>
+      </dd>
+    </div>
+    <div>
+      <dt>
+        <svg class="i" aria-hidden="true"><use href="#users" /></svg>People
+      </dt>
+      <dd>{{ p.numOfGuests }}</dd>
+    </div>
+    @if (all) {
       <div>
         <dt>
           <svg class="i" aria-hidden="true"><use href="#note" /></svg>Comments
         </dt>
         <dd class="plain">{{ p.comments ?? 'Not provided' }}</dd>
       </div>
-    </dl>
-
-    @for (warning of warnings(); track warning.field) {
-      <p class="wmsg review-warning">
-        <svg class="i" aria-hidden="true"><use href="#warn" /></svg>
-        <span><span class="visually-hidden">Warning: </span>{{ warning.message }}</span>
-      </p>
     }
-
-    <div class="actions">
-      <!-- Confirm and send arrives with the submission service (Issue 5). -->
-      <button type="button" class="btn secondary" (click)="edit()">Edit details</button>
-    </div>
-  </div>
-}
+  </dl>
+</ng-template>
