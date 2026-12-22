@@ -159,7 +159,7 @@ Repeat A1, A2, A4 and A11 (below) on every environment that uses the key.
 
 A11 results: on localhost, the token request returned 200, `accounts:lookup` returned 200, and the page stayed on `/flight`. On the UAT preview, the token request and `accounts:lookup` both returned 200; whether the page stayed on `/flight` was not recorded. The new expiry time (step 5) was not recorded on either.
 
-A9 is a project setting, so it is checked once: after the restriction, (a) sign-up is still off and (b) the sign-up attempt, sent with `Referer: http://localhost:4200/` (an allowed website), returns HTTP 400 `ADMIN_ONLY_OPERATION`. Pass. A request without an allowed `Referer` is expected to be refused by the key restriction instead; not tested.
+A9 is a project setting, so it is checked once: after the restriction, (a) sign-up is still off and (b) the sign-up attempt, sent with `Referer: http://localhost:4200/` (an allowed website), returns HTTP 400 `ADMIN_ONLY_OPERATION`. Pass. The same attempt without a `Referer` header returned HTTP 403 `PERMISSION_DENIED`, reason `ACCESS_DENIED`: the key restriction refuses it before Firebase checks sign-up. Pass.
 
 **Run:** 2026-12-22 by Prachi Saibewar.
 
