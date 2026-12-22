@@ -11,7 +11,8 @@
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
     "test:ci": "ng test --watch=false",
-    "lint": "ng lint"
+    "lint": "ng lint",
+    "e2e": "playwright test"
   },
   "private": true,
   "packageManager": "npm@10.9.8",
@@ -33,6 +34,7 @@
     "@angular/cli": "^22.3.2",
     "@angular/compiler-cli": "^22.3.0",
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "1.66.1",
     "angular-eslint": "22.8.0",
     "eslint": "^10.14.0",
     "firebase-tools": "^16.0.1",

@@ -34,10 +34,23 @@ jobs:
         run: |
           cp src/environments/challenge.local.example.ts src/environments/challenge.local.ts
           npm run build:prod
-      - name: Production bundle calls the real endpoint and contains no mock code or demo banner
+      - name: Production bundle calls the real endpoint and contains no mock, demo or e2e code
         run: |
           grep -rq 'https://us-central1-crm-sdk.cloudfunctions.net/flightInfoChallenge' dist/flight-arrival-portal/browser
-          if grep -rlE 'Demo mode|mock-api|mock-token' dist/flight-arrival-portal/browser; then
-            echo "::error::Mock code or the demo banner is in the production bundle"
+          if grep -rlE 'Demo mode|mock-api|mock-token|e2e-api|e2e-placeholder|demo-flight-e2e|127\.0\.0\.1:9099' dist/flight-arrival-portal/browser; then
+            echo "::error::Mock, demo or e2e code is in the production bundle"
             exit 1
           fi
+      # Browser tests: the e2e build, the Firebase Auth Emulator (demo project) and submissions
+      # answered by the tests. No secrets; nothing is sent outside the runner.
+      - run: npx playwright install --with-deps chromium
+      - run: npm run e2e
+      - name: Keep the browser test report and traces (synthetic data only) when they fail
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7

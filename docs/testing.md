@@ -71,6 +71,29 @@ Unit tests cannot prove real browser storage behavior or Firebase project settin
 | Combobox (Angular Aria): combobox role with label, hint, error and `aria-invalid` kept; "AA" lists only American Airlines, as "American Airlines, code AA"; arrow keys and Enter pick without submitting the form and return focus to the input; click picks; Escape keeps the text; an unlisted airline shows no list and Enter is not blocked; Edit details puts the form value back; the list fits above a phone keyboard (at least 3 rows) and refits when the visible area changes; the highlighted option is scrolled into view | `flight-page.spec.ts`  |
 | The page: hint linked; free text reaches review unchanged; the mismatch shows under the pair once both fields are left, is linked to both, clears when they match, never blocks and repeats on review; empty date and time controls are marked empty until the form has a value                                                                                                                                                                                                                                                       | `flight-page.spec.ts`  |
 
+### Browser tests (Issue 7)
+
+`npm run e2e` runs Playwright in Chromium against the `e2e` build, which `ng serve` builds and serves on port 4300. CI runs them on every pull request.
+
+- **Sign-in:** the Firebase Auth Emulator with a `demo-` project (`firebase emulators:start --only auth`). It is part of `firebase-tools` and runs on Node; it does not need Java. Each test creates its own synthetic account (`guest-<random>@example.test`, random password) in the emulator. No real Firebase project or account is used.
+- **Submissions:** the e2e build posts to a same-origin placeholder (`/e2e-api/flightInfoChallenge`) with a placeholder token. Every test answers it from Playwright (success, rejection, 500, network failure or held), so the real service, response mapping and screens run unchanged.
+- **Nothing leaves the machine:** every request to anything other than the app and the emulator is blocked, and the test fails if one is attempted. An uncaught page error also fails the test.
+- **Failures:** a trace and screenshot are kept for failing tests only; CI uploads them as the `playwright-report` artifact for 7 days. They hold synthetic data and the placeholder token only.
+
+| Behavior                                                                                                                                      | Test             |
+| --------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| A signed-out visit to `/flight` lands on sign-in                                                                                              | `flows.spec.ts`  |
+| Happy path: one POST with the exact headers (`token`, `candidate`, `Content-Type`) and contract body, then the success screen                 | `flows.spec.ts`  |
+| A rejection (`false`) shows "not accepted"; Edit details returns every entry unchanged                                                        | `flows.spec.ts`  |
+| A 500 and a network failure show "not confirmed", never success                                                                               | `flows.spec.ts`  |
+| A double click, a forced click and Enter while sending send one request                                                                       | `flows.spec.ts`  |
+| A refresh while sending first shows the browser's "Leave site?" prompt, then the "not confirmed" screen, and sends nothing more               | `flows.spec.ts`  |
+| After sign-out, a second guest in the same tab gets an empty form, no `fap.*` data and no "Already submitted", also after a refresh           | `flows.spec.ts`  |
+| Airline suggestions: "aa" lists only American Airlines; ArrowDown and Enter pick Delta Air Lines without submitting, focus stays in the input | `flows.spec.ts`  |
+| Phone smoke (Pixel 7 viewport, touch): tap a suggestion, review, send; no sideways scrolling on the form, review or success screen            | `mobile.spec.ts` |
+
+**Results:** 2026-12-22, 10 of 10 pass locally (Chromium 161, Playwright 1.66.1), and 30 of 30 with `CI=1 --repeat-each=3` from fresh servers. GitHub CI: 10 of 10 pass, with the 214 unit tests (PR #17, 2026-12-22). Each of these deliberate breaks made its test fail, and was then undone: no double-submit guard; no "Leave site?" prompt; sign-out keeping guest data; a guard that lets everyone in; a 500 counted as success; a request to an outside address (`.invalid`, which cannot resolve). Not covered: real Firebase sign-in (manual A1–A10), Safari and Firefox, real devices and screen readers (manual D2, D6, D8).
+
 ## Manual acceptance: sign-in (UAT preview)
 
 Run in a private window on the preview URL. Record the date, browser and result for each row. A row is marked passed only after it has actually been performed.
@@ -90,11 +113,12 @@ Use the **test account** for wrong-password checks. Repeated failures can tempor
 | A9  | Account creation disabled | (a) Firebase console → Authentication → Settings → User actions: "Enable create (sign-up)" is off. (b) Run the sign-up attempt below | (a) Off. (b) HTTP 400 with `ADMIN_ONLY_OPERATION`; the user count stays at 3                           | Pass   |
 | A10 | Keyboard and focus        | Tab through sign-in; submit empty                                                                                                    | Visible focus on every control; the error summary receives focus                                       | Pass   |
 
-A9(b) sign-up attempt. It contacts Firebase only, never the assessment API. `<apiKey>` is the public value in `src/app/auth/firebase-config.ts`:
+A9(b) sign-up attempt. It contacts Firebase only, never the assessment API. `<apiKey>` is the public value in `src/app/auth/firebase-config.ts`. The `Referer` header is needed once the key is restricted to the approved websites (Issue 7):
 
 ```bash
 curl -s -X POST "https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=<apiKey>" \
   -H "Content-Type: application/json" \
+  -H "Referer: http://localhost:4200/" \
   -d '{"email":"signup-check@example.com","password":"Signup-check-2026","returnSecureToken":true}'
 ```
 
@@ -117,11 +141,48 @@ Checked 2026-12-22 with one `curl -I` request to the preview root:
 | `x-robots-tag`              | `noindex`                                                                  |
 | `strict-transport-security` | `max-age=31556926; includeSubDomains; preload` (added by Firebase Hosting) |
 
-Long-term caching of hashed JS and CSS files is not checked yet (Issue 7).
+Rechecked 2026-12-22 (Issue 7) with one `curl -I` request to the preview root: the same values.
+
+Hashed files, checked 2026-12-22 (Issue 7) with one `curl -I` request to `/main-E73HYQ7U.js`, the script listed in the last deploy (`.firebase/` cache): `content-type: text/javascript`, `content-length` 488057, `cache-control: public, max-age=31536000, immutable`, and the same security headers as above. The CSS file uses the same `firebase.json` rule; it was not requested separately.
 
 ### Retest after API key restrictions (Issue 7)
 
-Repeat A1, A2, A4 and A9 on every environment that uses the key: localhost, the UAT preview and production. After the restriction, A9(b) from the command line is expected to be refused for the referrer as well.
+Set 2026-12-22 by Prachi Saibewar: the browser key accepts requests from four websites only (`flight-arrival-portal.web.app`, `flight-arrival-portal.firebaseapp.com`, the `uat` preview `flight-arrival-portal--uat-wagiswjx.web.app` and `http://localhost:4200`) and for two APIs only (Identity Toolkit and Token Service).
+
+Repeat A1, A2, A4 and A11 (below) on every environment that uses the key.
+
+| Environment             | A1, A2, A4 (sign-in, reviewer accounts, refresh) | A11 (token refresh)   |
+| ----------------------- | ------------------------------------------------ | --------------------- |
+| `http://localhost:4200` | Pass                                             | Pass                  |
+| UAT preview             | Pass                                             | Pass                  |
+| Production              | Pending until release                            | Pending until release |
+
+A11 results: on localhost, the token request returned 200, `accounts:lookup` returned 200, and the page stayed on `/flight`. On the UAT preview, the token request and `accounts:lookup` both returned 200; whether the page stayed on `/flight` was not recorded. The new expiry time (step 5) was not recorded on either.
+
+A9 is a project setting, so it is checked once: after the restriction, (a) sign-up is still off and (b) the sign-up attempt, sent with `Referer: http://localhost:4200/` (an allowed website), returns HTTP 400 `ADMIN_ONLY_OPERATION`. Pass. The same attempt without a `Referer` header returned HTTP 403 `PERMISSION_DENIED`, reason `ACCESS_DENIED`: the key restriction refuses it before Firebase checks sign-up. Pass.
+
+**Run:** 2026-12-22 by Prachi Saibewar.
+
+#### A11: forced token refresh
+
+The sign-in token lasts about an hour, then Firebase renews it in the background through the Token Service API (`securetoken.googleapis.com`). This check confirms the key restriction allows that renewal without waiting an hour. No code changes: it marks the stored token as expired, and on reload the Firebase SDK renews it.
+
+1. Sign in with a reviewer account and open `/flight`.
+2. DevTools → Network: tick **Preserve log**, type `token` in the filter.
+3. DevTools → Console, paste (Chrome may ask you to type `allow pasting` first). It changes only the stored expiry time and prints nothing:
+
+   ```js
+   const k = Object.keys(sessionStorage).find((key) => key.startsWith('firebase:authUser:'));
+   const u = JSON.parse(sessionStorage.getItem(k));
+   u.stsTokenManager.expirationTime = 0;
+   sessionStorage.setItem(k, JSON.stringify(u));
+   location.reload();
+   ```
+
+4. **Expected:** a `POST` to `securetoken.googleapis.com/v1/token` with status **200**, then `accounts:lookup` with status 200; the page stays on `/flight` with Sign out visible.
+5. Confirm the new expiry, in the Console (prints minutes only): `Math.round((JSON.parse(sessionStorage.getItem(Object.keys(sessionStorage).find((key) => key.startsWith('firebase:authUser:')))).stsTokenManager.expirationTime - Date.now()) / 60000)`. **Expected:** about 60.
+
+A failure looks like status 403 on the token request (`API_KEY_HTTP_REFERRER_BLOCKED` or `API_KEY_SERVICE_BLOCKED`) and the sign-in screen. Record status codes only: the token request's response holds the new sign-in tokens, so do not copy, screenshot or share its body.
 
 ## Manual acceptance: flight form (Issue 4)
 
