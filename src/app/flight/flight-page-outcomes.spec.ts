@@ -135,9 +135,12 @@ describe('FlightPage: submission and outcomes', () => {
       expect(live()).toBe("You're all set");
       expect(title()).toBe("You're all set – Flight Arrival Details");
       expect(steps()).toBeNull();
-      expect(rows()).toEqual(['Airline', 'Flight number', 'Arrival', 'People']);
-      expect(el.textContent).not.toMatch(/pickup|transfer|submit another/i);
-      expect(button('Sign out')).toBeDefined();
+      expect(rows()).toEqual(['Airline', 'Flight number', 'Arrival', 'People']); // no comments given
+      expect(el.querySelector('.lead')!.textContent!.trim()).toBe(
+        "There's nothing else you need to do. This doesn't confirm an airport pickup.",
+      );
+      expect(el.textContent).not.toMatch(/transfer|submit another/i);
+      expect(button('Sign out')).toBeUndefined(); // the header keeps Sign out
     });
 
     it('Copy flight summary copies the submitted details and confirms', async () => {
@@ -161,13 +164,19 @@ describe('FlightPage: submission and outcomes', () => {
       await settle();
       expect(el.querySelector('.copy-status')!.textContent).toContain("Couldn't copy.");
     });
+  });
 
-    it('Sign out signs out and leaves the page', async () => {
-      button('Sign out')!.click();
-      await settle();
-      expect(fake.signOutCalls).toBe(1);
-      expect(TestBed.inject(Router).url).toBe('/sign-in');
-    });
+  it('success shows comments in the summary and the copied text when they were entered', async () => {
+    await create();
+    type('comments', 'Traveling with an infant');
+    await toReview();
+    await confirm();
+    await answer('true');
+    expect(rows()).toEqual(['Airline', 'Flight number', 'Arrival', 'People', 'Comments']);
+    expect(el.querySelector('.sum')!.textContent).toContain('Traveling with an infant');
+    button('Copy flight summary')!.click();
+    await settle();
+    expect(writeText.mock.calls[0][0]).toContain('Comments: Traveling with an infant');
   });
 
   it('summary text includes comments only when entered', () => {
@@ -199,16 +208,19 @@ describe('FlightPage: submission and outcomes', () => {
       expect(el.querySelector('.duplicate-risk')!.textContent).toBe(
         'If you try again, your details may be sent twice.',
       );
-      expect(button('Try again')!.className).toContain('secondary');
+      expect(button('Review and try again')!.className).toContain('secondary');
       expect(el.textContent).not.toMatch(/all set|received your/i);
     });
 
-    it('Try again returns to review with a duplicate warning and sends nothing until confirmed', async () => {
-      button('Try again')!.click();
+    it('Review and try again returns to review with a duplicate warning and sends nothing until confirmed', async () => {
+      button('Review and try again')!.click();
       await settle();
       http.expectNone(CHALLENGE_URL);
       expect(headingText()).toBe('Check your details');
       expect(document.activeElement).toBe(heading());
+      expect(el.querySelector('.lead')!.textContent).toContain(
+        "You've already tried to send your details once.",
+      );
       expect(el.querySelector('.alert.warning')!.textContent).toContain(
         'your details may be sent twice',
       );
@@ -223,8 +235,8 @@ describe('FlightPage: submission and outcomes', () => {
   describe('not accepted and failed keep every entry for editing', () => {
     it.each([
       ['2xx false', 'false', 200, 'Your details were not accepted'],
-      ['400', '', 400, "Your details couldn't be submitted"],
-      ['422', '', 422, "Your details couldn't be submitted"],
+      ['400', '', 400, "We couldn't complete your submission"],
+      ['422', '', 422, "We couldn't complete your submission"],
     ])('%s', async (_, body, status, text) => {
       await create();
       await toReview();
@@ -242,10 +254,16 @@ describe('FlightPage: submission and outcomes', () => {
       expect(headingText()).toBe('Your arrival flight');
       expect(field('airline').value).toBe('American Airlines');
       expect(field('flightNumber').value).toBe('aa1234');
+
+      // Sent but not confirmed, so the retry review acknowledges the earlier attempt.
+      el.querySelector<HTMLButtonElement>('button[type=submit]')!.click();
+      await settle();
+      expect(el.querySelector('.lead')!.textContent).toContain("You've already tried");
+      expect(el.querySelector('.alert.warning')!.textContent).toContain('may be sent twice');
     });
   });
 
-  it('offline: nothing sent, entries kept, Try again returns to review without sending', async () => {
+  it('offline: nothing sent, entries kept, Review and try again returns to review without sending', async () => {
     await create();
     await toReview();
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
@@ -256,40 +274,45 @@ describe('FlightPage: submission and outcomes', () => {
     expect(el.textContent).toContain('Nothing was sent.');
     expect(steps()).not.toBeNull();
 
-    button('Try again')!.click();
+    button('Review and try again')!.click();
     await settle();
     http.expectNone(CHALLENGE_URL);
     expect(headingText()).toBe('Check your details');
     expect(el.querySelector('.alert.warning')).toBeNull(); // nothing was sent, so no duplicate risk
+    expect(el.querySelector('.lead')!.textContent).toContain('Make sure everything matches');
   });
 
-  it('no token in the build: setup problem, nothing sent, no steps, no retry', async () => {
+  const NOT_FOR_GUESTS = /isn't something you can fix|set ?up|token|HTTP|error \d|\b(401|403)\b/i;
+
+  it('no token in the build: service problem, nothing sent, no steps, no retry', async () => {
     await create({ token: '' });
     await toReview();
     await confirm();
     http.expectNone(CHALLENGE_URL);
-    expect(headingText()).toBe("This page isn't set up correctly");
+    expect(headingText()).toBe("Submissions aren't available right now");
+    expect(el.textContent).toContain('This is a problem on our side');
+    expect(el.textContent).not.toMatch(NOT_FOR_GUESTS);
     expect(steps()).toBeNull();
     expect(el.querySelectorAll('button')).toHaveLength(0);
   });
 
   it.each([401, 403])(
-    '%i: setup problem that does not claim nothing was processed',
+    '%i: service problem that neither blames the guest nor claims nothing was processed',
     async (status) => {
       await create();
       await toReview();
       await confirm();
       await answer('', status);
-      expect(headingText()).toBe(
-        "We couldn't complete your submission because of a setup problem.",
-      );
+      expect(headingText()).toBe("There's a problem with our service");
+      expect(el.textContent).toContain("This isn't caused by anything you entered.");
       expect(el.textContent).not.toMatch(/nothing was sent/i);
+      expect(el.textContent).not.toMatch(NOT_FOR_GUESTS);
       expect(steps()).toBeNull();
     },
   );
 
   describe('after a refresh', () => {
-    it('submitted: Already submitted with the time, no form, no copy button', async () => {
+    it('submitted: Already submitted with the time and its own Sign out, no form, no copy button', async () => {
       const at = new Date(2026, 11, 22, 14, 41).toISOString();
       await create({ marker: { uid: 'uid-1', status: 'submitted', at } });
       expect(headingText()).toBe('Already submitted');
@@ -297,6 +320,11 @@ describe('FlightPage: submission and outcomes', () => {
       expect(title()).toBe('Already submitted – Flight Arrival Details');
       expect(el.querySelector('form')).toBeNull();
       expect(button('Copy flight summary')).toBeUndefined();
+
+      button('Sign out')!.click();
+      await settle();
+      expect(fake.signOutCalls).toBe(1);
+      expect(TestBed.inject(Router).url).toBe('/sign-in');
     });
 
     // A reload is a new page and app: reset TestBed, keep sessionStorage.
@@ -315,8 +343,9 @@ describe('FlightPage: submission and outcomes', () => {
       expect(headingText()).toBe("We couldn't confirm that your details were received.");
       expect(el.querySelector('.sum')).toBeNull(); // no details survive a reload
       expect(el.querySelector('.duplicate-risk')!.textContent).toContain('may be sent twice');
+      expect(button('Review and try again')).toBeUndefined(); // there is nothing to review
 
-      button('Try again')!.click();
+      button('Enter your details again')!.click();
       await settle();
       expect(headingText()).toBe('Your arrival flight'); // never an empty review
       expect(field('airline').value).toBe('');
@@ -326,6 +355,7 @@ describe('FlightPage: submission and outcomes', () => {
       const warning = () => el.querySelector('.alert.warning')?.textContent ?? '';
       expect(warning()).toContain('Your earlier attempt may have been received');
       expect(warning()).toContain('your details may be sent twice');
+      expect(el.querySelector('.lead')!.textContent).toContain("You've already tried");
 
       button('Edit details')!.click(); // still there after another trip through the form
       await settle();
@@ -335,7 +365,7 @@ describe('FlightPage: submission and outcomes', () => {
 
       await reload(); // a second reload before sending again: still uncertain, never the form
       expect(headingText()).toBe("We couldn't confirm that your details were received.");
-      button('Try again')!.click();
+      button('Enter your details again')!.click();
       await settle();
       await toReview();
       expect(warning()).toContain('may have been received');
@@ -372,7 +402,7 @@ describe('FlightPage: submission and outcomes', () => {
         await confirm();
         await answer('', 503);
         expect(el.querySelector('.duplicate-risk')!.textContent).toContain('may be sent twice');
-        button('Try again')!.click();
+        button('Review and try again')!.click();
         await settle();
         expect(el.querySelector('.alert.warning')!.textContent).toContain('may be sent twice');
       });

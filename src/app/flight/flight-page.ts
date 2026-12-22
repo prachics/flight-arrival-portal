@@ -53,12 +53,12 @@ const TITLES: Record<Screen, string> = {
   already: 'Already submitted – Flight Arrival Details',
   uncertain: 'Not confirmed – Flight Arrival Details',
   rejected: 'Not accepted – Flight Arrival Details',
-  failed: "Couldn't submit – Flight Arrival Details",
+  failed: 'Not completed – Flight Arrival Details',
   offline: 'Offline – Flight Arrival Details',
-  'no-token': 'Setup problem – Flight Arrival Details',
-  refused: 'Setup problem – Flight Arrival Details',
+  'no-token': 'Service problem – Flight Arrival Details',
+  refused: 'Service problem – Flight Arrival Details',
 };
-/** Screens without progress steps: success states, and setup problems (a system state, not a step). */
+/** Screens without progress steps: success states, and service problems (a system state, not a step). */
 const NO_STEPS: Screen[] = ['success', 'already', 'no-token', 'refused'];
 
 const HINTS: Partial<Record<FlightField, string>> = {
@@ -97,7 +97,7 @@ export class FlightPage {
   protected readonly showSteps = computed(() => !NO_STEPS.includes(this.step()));
   /** Read by the polite live region: "Sending…", then the outcome heading. */
   protected readonly announcement = signal('');
-  /** Set after an unconfirmed attempt: review then warns that sending again may duplicate. */
+  /** Set after a sent attempt without a confirmed success: review then warns about duplicates. */
   protected readonly retryWarning = signal(false);
   protected readonly submittedAt = signal('');
   protected readonly copyStatus = signal('');
@@ -130,7 +130,7 @@ export class FlightPage {
       this.setScreen('already');
     } else if (marker) {
       this.retryWarning.set(true);
-      this.setScreen('uncertain'); // no details after a refresh: Try again opens an empty form
+      this.setScreen('uncertain'); // no details after a refresh: the guest enters them again
     }
 
     // Signed out (or another user) at any time, including while sending: leave this guest's page.
@@ -224,8 +224,9 @@ export class FlightPage {
     this.announcement.set(SENDING_TEXT);
     const { outcome } = await this.submission.submit(payload);
     if (outcome === 'busy' || outcome === 'discarded') return;
-    if (outcome === 'uncertain') this.retryWarning.set(true);
+    // Same rule as the refresh marker: anything sent and not confirmed may have been recorded.
     if (outcome === 'success') this.retryWarning.set(false);
+    else if (outcome !== 'offline' && outcome !== 'no-token') this.retryWarning.set(true);
     this.show(outcome);
   }
 

@@ -362,7 +362,8 @@ h1[tabindex='-1']:focus {
 .steps {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  margin: 0 0 20px;
+  max-width: 420px;
+  margin: 0 auto 20px; /* centred on every screen that shows it */
   padding: 0;
   list-style: none;
 }
@@ -456,12 +457,12 @@ textarea.input {
 .review-warning {
   margin: -4px 0 20px;
 }
-.sending,
 .duplicate-risk {
   margin: 12px 0;
 }
-.sending {
-  text-align: center;
+.actions .sending {
+  margin: 0;
+  text-align: center; /* under the full-width button on narrow screens */
 }
 .copy-status:not(:empty) {
   margin-top: 12px;
@@ -691,9 +692,6 @@ textarea.input {
     grid-row: 4;
     align-self: start;
   }
-  .steps {
-    max-width: 420px;
-  }
   .btn.continue {
     width: 260px;
   }
@@ -703,5 +701,9 @@ textarea.input {
   .actions .btn {
     width: auto;
     padding: 12px 28px;
+  }
+  .actions .sending {
+    align-self: center; /* beside the button on wide screens */
+    text-align: left;
   }
 }

@@ -55,6 +55,8 @@ Sign-in uses the project's live Firebase Authentication service, including when 
 
 In the development and uat builds, add `?mock=<name>` to the flight page URL after signing in (for example `/flight?mock=reject`) to choose the mock answer: `success` (the default), `reject`, `invalid` (400), `refused` (401), `server` (500), `network`, `timeout` (no answer; the 20-second timeout applies) or `malformed`. For offline, use the browser's developer tools (Network → Offline). Nothing is sent anywhere.
 
+**Sign in first, then open the scenario URL.** If you open `/flight?mock=reject` while signed out, the sign-in redirect drops the parameter (the guard sends you to `/sign-in`, and signing in returns you to plain `/flight`), so the default success scenario applies. The parameter stays in place across reloads and every screen of the flow.
+
 ## Challenge token
 
 The token is excluded from version control. The production build replaces `src/environments/challenge.ts`, an empty placeholder, with the gitignored `src/environments/challenge.local.ts`:
