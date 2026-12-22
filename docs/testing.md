@@ -22,6 +22,24 @@
 | Repeated clicks send one sign-in request; the button is disabled while signing in                             | `sign-in.spec.ts`                                          |
 | Validation messages, error summary focus, `Error:` title prefix, Show password                                | `sign-in.spec.ts`                                          |
 
+### Flight form (Issue 4)
+
+| Behavior                                                                                                                                                                                                                                  | Test                     |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
+| Every hard rule and its exact message, with boundaries (100/101, 10/11, 1000/1001 characters; Feb 29 in leap and non-leap years; 0 and 1)                                                                                                 | `flight-rules.spec.ts`   |
+| Flight numbers: alphanumeric designators (U2, 3U, B6), three-letter codes, leading zeros, spaces and hyphens are valid; normalization                                                                                                     | `flight-rules.spec.ts`   |
+| Number of people: decimals, signs, exponents, hex, separators, full-width digits and unsafe integers (2^53) are rejected                                                                                                                  | `flight-rules.spec.ts`   |
+| Warnings (past date, more than 12 months ahead, more than 10 people, unusual flight number) with boundaries; never shown over an error                                                                                                    | `flight-rules.spec.ts`   |
+| Payload: exactly five keys without comments, six with; `numOfGuests` is a number; blank comments omitted; no `Date` objects                                                                                                               | `flight-payload.spec.ts` |
+| Dates do not shift: payload, review date and "today" checked in UTC, America/New_York (UTC-5) and Pacific/Kiritimati (UTC+14)                                                                                                             | `flight-payload.spec.ts` |
+| Empty Continue: error summary in field order, focused, `Error:` title; links focus the field; hints and errors linked by `aria-describedby`                                                                                               | `flight-page.spec.ts`    |
+| No validation before the first Continue; afterwards errors clear or update as the guest corrects them, new errors wait until the field is left, a fixed field shows its warning, and the summary and `Error:` title go when all are fixed |
+| Warnings appear after leaving the field, do not block Continue and are repeated on review                                                                                                                                                 | `flight-page.spec.ts`    |
+| Review shows the normalized values that will be sent, with the weekday and "Not provided"; its heading takes focus                                                                                                                        | `flight-page.spec.ts`    |
+| Edit details keeps every entry exactly as typed and focuses the form heading; invalid values never reach review                                                                                                                           | `flight-page.spec.ts`    |
+| Comments counter from 900 characters, including "too many", with comma separators ("2,000 characters too many")                                                                                                                           | `flight-page.spec.ts`    |
+| Narrow-screen guide: collapsed, before the first field, same content as the side panel; scheduled-time hint; past dates selectable (no `min`/`max`) and only warned                                                                       | `flight-page.spec.ts`    |
+
 Unit tests cannot prove real browser storage behavior or Firebase project settings. Those are covered by the manual checks below.
 
 ## Manual acceptance: sign-in (UAT preview)
@@ -75,3 +93,31 @@ Long-term caching of hashed JS and CSS files is not checked yet (Issue 7).
 ### Retest after API key restrictions (Issue 7)
 
 Repeat A1, A2, A4 and A9 on every environment that uses the key: localhost, the UAT preview and production. After the restriction, A9(b) from the command line is expected to be refused for the referrer as well.
+
+## Manual acceptance: flight form (Issue 4)
+
+Run on the UAT preview after signing in. A row is marked passed only after it has actually been performed and confirmed.
+
+| #   | Check                  | Steps                                                                                                                                         | Expected                                                                                                                                     | Result                                                     |
+| --- | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| B1  | Form behavior          | Continue empty; correct fields one by one; enter a past date and 11+ people; review; Edit details; type past 900 and 1,000 comment characters | Errors clear as fields are fixed; warnings never block; review shows the values to be sent; entries kept after Edit; comments limit enforced | Pass (Chrome, rounds 1 and 2)                              |
+| B2  | Keyboard only          | Tab through the whole form, Continue empty, follow a summary link, complete it, Continue, Edit details                                        | Visible focus everywhere; summary then field focus; review heading, then form heading after Edit                                             | not run: moved to Issue 6                                  |
+| B3  | Mobile layout          | Signed in, at a phone width. Open "Where to find these details"                                                                               | Header on one line with Sign out unwrapped; guide collapsed before the first field; arrival time hint and comma-formatted counts shown       | Pass at 430 px (Chrome, round 2)                           |
+| B3a | Narrowest widths, zoom | 320 px and 375 px wide; desktop at 200 % zoom                                                                                                 | No horizontal scrolling; nothing cut off                                                                                                     | not confirmed (320 px, 375 px and 200 % zoom not recorded) |
+| B4  | iOS Safari pickers     | On a real iPhone: date and time pickers; a past date; a half-filled date if the picker allows it                                              | Values appear on review unchanged; a past date only warns; record what a half-filled date shows                                              | not run: moved to Issue 6                                  |
+| B5  | Screen reader          | VoiceOver (iOS) and a desktop screen reader: field hints, an error, a warning, the guide, the review heading                                  | Hint, error and warning are read with the field; the guide expands and is read; "Check your details" is announced                            | not run: moved to Issue 6                                  |
+| B6  | Desktop layout         | Window at 1024 px and wider                                                                                                                   | Paired fields side by side with inputs aligned; help panel on the right; review buttons side by side                                         | Pass (Chrome, round 2)                                     |
+
+**Round 1:** 2026-12-22 by Prachi Saibewar, Chrome, UAT preview version `894747f444c6e6ac`. B1 passed. Five mobile findings were raised:
+
+- Sign out wrapped on a narrow screen.
+- The narrow-screen header was tall.
+- The help guide was only reachable at the end of the mobile form.
+- Character counts had no thousands separator.
+- The arrival time hint did not say "scheduled".
+
+Kept as designed: past dates stay selectable and only show a warning.
+
+**Round 2:** 2026-12-22 by Prachi Saibewar, Chrome, UAT preview version `83ad4fd58cc9c73b`. All five findings were verified fixed: mobile header, Sign out alignment, the expandable booking guide, responsive layout, the arrival time instructions and character formatting. B1, B3 (at 430 px) and B6 passed. Widths below 430 px and 200 % zoom were not recorded (B3a).
+
+Carried into Issue 6 (accessibility pass): B2 keyboard only, B4 real iOS Safari, B5 screen reader, and B3a narrowest widths and zoom.
