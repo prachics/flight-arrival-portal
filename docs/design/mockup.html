@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flight Arrival Details: design mockup (final)</title>
+<meta name="robots" content="noindex">
+<style>
+  :root {
+    --green-800: #1F4D1C;  /* headings: 9.8:1 */
+    --green-700: #2A6226;  /* primary button, current step: 7.3:1 with white */
+    --green-50:  #EAF4E8;
+    --text: #1F2937;       /* 13.8:1 on page */
+    --muted: #4B5563;      /* hints: 7.1:1 on page, 7.6:1 on white */
+    --border: #6B7280;     /* inputs, step outlines: 4.8:1 (needs 3:1) */
+    --line: #E5E7EB;       /* decorative dividers only */
+    --page: #FAF8F4;       /* warm off-white */
+    --surface: #FFFFFF;
+    --error: #B42318;  --error-text: #8F1D14; --error-bg: #FEF3F2;
+    --warn: #A15C07;   --warn-text: #5C3A00;  --warn-bg: #FFF8E6;
+    --info: #2F55A8;   --info-text: #1E3A8A;  --info-bg: #EEF4FF;
+    --focus: #1D4ED8;
+    --r: 10px;
+    --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: var(--font); color: var(--text); background: #E7E5E0; line-height: 1.5; }
+  svg.i { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* ---- mockup page chrome (not part of the UI) ---- */
+  .intro { max-width: 1120px; margin: 28px auto 4px; padding: 0 20px; font-size: 14px; color: #374151; }
+  .intro h1 { font-size: 22px; margin: 0 0 6px; color: var(--text); }
+  .intro details { background: #fff; border-radius: 8px; padding: 10px 14px; margin-top: 12px; }
+  .intro summary { font-weight: 600; cursor: pointer; }
+  .intro table { border-collapse: collapse; width: 100%; margin-top: 8px; font-size: 13px; }
+  .intro td { border-top: 1px solid var(--line); padding: 6px 8px; vertical-align: top; }
+  .intro td:first-child { width: 34%; font-weight: 600; }
+  .grid { display: flex; flex-wrap: wrap; gap: 32px 28px; justify-content: center; padding: 20px; }
+  .shot { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  .cap { font-size: 13px; font-weight: 700; color: #374151; width: 360px; text-align: center; }
+  .cap small { display: block; font-weight: 400; color: #4B5563; margin-top: 2px; }
+  .phone { width: 380px; min-height: 780px; background: var(--page); border: 10px solid #111827; border-radius: 32px; overflow: hidden; display: flex; flex-direction: column; }
+  .desk { width: 1080px; background: var(--page); border: 1px solid #9CA3AF; border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; }
+  .desk .bar { height: 30px; background: #D6D3CD; display: flex; align-items: center; gap: 7px; padding: 0 12px; }
+  .desk .bar i { width: 11px; height: 11px; border-radius: 50%; background: #A8A29E; }
+
+  /* ---- app shell ---- */
+  .appbar { background: var(--surface); border-bottom: 1px solid var(--line); padding: 8px 16px; display: flex; align-items: center; justify-content: space-between; min-height: 64px; }
+  .brand { display: flex; align-items: center; gap: 10px; color: var(--green-800); font-weight: 700; font-size: 17px; }
+  .brand .mark { width: 36px; height: 36px; border-radius: 10px; background: var(--green-50); color: var(--green-700); display: flex; align-items: center; justify-content: center; }
+  main { flex: 1; padding: 20px 16px 8px; font-size: 17px; }
+  .card { background: var(--surface); border-radius: var(--r); padding: 24px 20px; box-shadow: 0 1px 3px rgb(0 0 0 / .06), 0 1px 2px rgb(0 0 0 / .04); }
+  h2 { margin: 0 0 8px; font-size: 25px; line-height: 1.25; color: var(--green-800); letter-spacing: -.2px; }
+  .lead { margin: 0 0 20px; color: var(--text); font-size: 17px; }
+  .small { font-size: 15px; color: var(--muted); margin: 0; }
+
+  /* ---- progress ---- */
+  .steps { list-style: none; margin: 0 0 20px; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); }
+  .steps li { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 15px; color: var(--muted); }
+  .steps li:not(:first-child)::before { content: ""; position: absolute; top: 15px; right: 50%; width: 100%; height: 2px; background: #C9CDD3; }
+  .steps li.done::before, .steps li.cur::before { background: var(--green-700); }
+  .steps .dot { position: relative; z-index: 1; width: 32px; height: 32px; border-radius: 50%; border: 2px solid var(--border); background: #fff; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 15px; }
+  .steps .done .dot { border-color: var(--green-700); background: var(--green-50); color: var(--green-700); }
+  .steps .cur { color: var(--text); font-weight: 700; }
+  .steps .cur .dot { border-color: var(--green-700); background: var(--green-700); color: #fff; }
+  .steps .done .dot svg { width: 16px; height: 16px; stroke-width: 3; }
+
+  /* ---- fields ---- */
+  .field { margin-bottom: 22px; }
+  label, .label { display: block; font-weight: 600; font-size: 17px; margin-bottom: 2px; }
+  .opt { font-weight: 400; color: var(--muted); }
+  .hint { font-size: 15px; color: var(--muted); margin: 0 0 8px; }
+  .input { width: 100%; min-height: 48px; border: 1.5px solid var(--border); border-radius: 8px; padding: 10px 12px; font: inherit; font-size: 17px; background: #fff; color: var(--text); display: flex; align-items: center; gap: 8px; }
+  .input .ph { color: #6B7280; }
+  .input.focus { border-color: var(--focus); box-shadow: 0 0 0 3px #fff, 0 0 0 5px var(--focus); }
+  .input.invalid { border-color: var(--error); border-width: 2px; }
+  .input .trail { margin-left: auto; color: var(--muted); }
+  textarea.input { min-height: 96px; resize: none; display: block; }
+  .pw { display: flex; gap: 8px; }
+  .pw .input { flex: 1; }
+  .stack > .field:last-child { margin-bottom: 22px; }
+  .err, .wmsg { display: flex; gap: 8px; align-items: flex-start; margin-top: 8px; font-size: 15px; }
+  .err { color: var(--error); font-weight: 600; }
+  .wmsg { color: var(--warn-text); background: var(--warn-bg); border-left: 4px solid var(--warn); padding: 10px 12px; border-radius: 6px; }
+  .wmsg svg { color: var(--warn); }
+  .counter { font-size: 15px; color: var(--warn-text); text-align: right; margin-top: 6px; font-weight: 600; }
+  .suggest { border: 1.5px solid var(--focus); border-top: 0; border-radius: 0 0 8px 8px; background: #fff; margin-top: -4px; padding-top: 4px; }
+  .suggest div { padding: 11px 12px; min-height: 48px; display: flex; justify-content: space-between; }
+  .suggest .active { background: var(--green-50); font-weight: 600; }
+  .suggest small { color: var(--muted); font-size: 15px; }
+
+  /* ---- buttons ---- */
+  .btn { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 52px; padding: 12px 16px; border-radius: 8px; font: inherit; font-size: 17px; font-weight: 700; border: 2px solid var(--green-700); cursor: pointer; }
+  .btn.primary { background: var(--green-700); color: #fff; }
+  .btn.secondary { background: #fff; color: var(--green-700); }
+  .btn + .btn { margin-top: 12px; }
+  .btn.busy { cursor: progress; }
+  .btn-sm { min-height: 44px; min-width: 44px; padding: 8px 14px; border-radius: 8px; border: 1.5px solid var(--border); background: #fff; color: var(--text); font: inherit; font-size: 15px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; }
+  .btn-sm[disabled] { color: #9CA3AF; border-color: #D1D5DB; background: #F3F4F6; cursor: not-allowed; }
+  .spinner { width: 18px; height: 18px; border: 3px solid rgb(255 255 255 / .45); border-top-color: #fff; border-radius: 50%; animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
+
+  /* ---- alerts ---- */
+  .alert { display: flex; gap: 12px; border-radius: 8px; padding: 14px; margin-bottom: 20px; font-size: 16px; }
+  .alert svg { width: 22px; height: 22px; margin-top: 1px; }
+  .alert h3 { margin: 0 0 4px; font-size: 17px; }
+  .alert p { margin: 0; }
+  .alert ul { margin: 6px 0 0; padding-left: 18px; }
+  .alert a { color: inherit; font-weight: 600; }
+  .alert.error { background: var(--error-bg); border: 2px solid var(--error); color: var(--error-text); }
+  .alert.error svg { color: var(--error); }
+  .alert.warning { background: var(--warn-bg); border: 2px solid var(--warn); color: var(--warn-text); }
+  .alert.warning svg { color: var(--warn); }
+  .alert.info { background: var(--info-bg); border: 2px solid var(--info); color: var(--info-text); }
+  .alert.info svg { color: var(--info); }
+
+  /* ---- summary ---- */
+  .sum { margin: 0 0 20px; border: 1px solid var(--line); border-radius: 8px; }
+  .sum > div { display: flex; gap: 12px; padding: 12px 14px; border-top: 1px solid var(--line); }
+  .sum > div:first-child { border-top: 0; }
+  .sum svg { color: var(--green-700); margin-top: 3px; }
+  .sum dt { font-size: 15px; color: var(--muted); }
+  .sum dd { margin: 0; font-size: 18px; font-weight: 700; line-height: 1.35; }
+  .sum dd .sub { display: block; font-weight: 400; font-size: 16px; color: var(--text); }
+
+  /* ---- success ---- */
+  .hero { text-align: center; background: var(--green-50); border-radius: var(--r) var(--r) 0 0; margin: -24px -20px 20px; padding: 28px 20px 22px; }
+  .hero .ok { width: 72px; height: 72px; border-radius: 50%; background: var(--green-700); color: #fff; display: inline-flex; align-items: center; justify-content: center; margin-bottom: 12px; }
+  .hero .ok svg { width: 38px; height: 38px; stroke-width: 3; }
+  .hero h2 { font-size: 28px; margin-bottom: 6px; }
+  .hero p { margin: 0; font-size: 17px; }
+
+
+  /* ---- desktop ---- */
+  .desk main { display: grid; grid-template-columns: 1fr 320px; gap: 28px; padding: 32px 48px 12px; max-width: 1040px; margin: 0 auto; width: 100%; }
+  .desk .appbar { padding: 8px 48px; }
+  .desk .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .aside { background: #fff; border-radius: var(--r); padding: 20px; align-self: start; font-size: 16px; }
+  .aside h3 { font-size: 17px; margin: 0 0 10px; color: var(--green-800); }
+  .aside ul { margin: 0 0 16px; padding-left: 20px; }
+  .aside li { margin-bottom: 8px; }
+</style>
+</head>
+<body>
+
+<!-- Icon sprite: simple line icons, stroke = currentColor -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="plane" viewBox="0 0 24 24"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></symbol>
+  <symbol id="check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></symbol>
+  <symbol id="warn" viewBox="0 0 24 24"><path d="m21.7 18-8-14a2 2 0 0 0-3.5 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.7-3z"/><path d="M12 9v4M12 17h.01"/></symbol>
+  <symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></symbol>
+  <symbol id="wifioff" viewBox="0 0 24 24"><path d="M12 20h.01M8.5 16.4a5 5 0 0 1 7 0M2 8.8a15 15 0 0 1 4.2-2.6M10.7 5c4-.4 8.1.9 11.3 3.8M16.9 11.3a10 10 0 0 1 2.2 1.6M5 13a10 10 0 0 1 5.2-2.8M2 2l20 20"/></symbol>
+  <symbol id="eye" viewBox="0 0 24 24"><path d="M2.1 12.3a1 1 0 0 1 0-.7 10.8 10.8 0 0 1 19.8 0 1 1 0 0 1 0 .7 10.8 10.8 0 0 1-19.8 0"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="phone" viewBox="0 0 24 24"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></symbol>
+  <symbol id="cal" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></symbol>
+  <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+  <symbol id="users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></symbol>
+  <symbol id="note" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M16 13H8M16 17H8"/></symbol>
+  <symbol id="tag" viewBox="0 0 24 24"><path d="M12.6 2.6A2 2 0 0 0 11.2 2H4a2 2 0 0 0-2 2v7.2a2 2 0 0 0 .6 1.4l8.7 8.7a2.4 2.4 0 0 0 3.4 0l6.6-6.6a2.4 2.4 0 0 0 0-3.4z"/><circle cx="7.5" cy="7.5" r=".5"/></symbol>
+</svg>
+
+<div class="intro">
+  <h1>Flight Arrival Details: design mockup (final)</h1>
+  <div>Static mockup with sample data only. 13 mobile screens (380 px) and 3 desktop screens. Design rules, response mapping and copy are in <code>docs/design/README.md</code>.</div>
+</div>
+
+<div class="grid">
+
+<!-- 0 Checking sign-in -->
+<div class="shot">
+  <div class="cap">0 · Checking your sign-in<small>Shown while Firebase restores the session, so a signed-in guest never sees the sign-in screen flash. Steps hidden.</small></div>
+  <div class="phone">
+    <div class="appbar"><span class="brand"><span class="mark"><svg class="i"><use href="#plane"/></svg></span>Flight Arrival Details</span></div>
+    <main style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px">
+      <span class="spinner" aria-hidden="true" style="width:36px;height:36px;border-width:4px;border-color:var(--green-50);border-top-color:var(--green-700)"></span>
+      <p role="status" style="margin:0;color:var(--muted)">Checking your sign-in…</p>
+    </main>
+  </div>
+</div>
+
+<!-- 1 Sign in -->
+<div class="shot">
+  <div class="cap">1 · Sign in<small>No progress steps (before the journey). Real Show button. No self-service reset: accounts are pre-provisioned and shared by reviewers. "About this site" opens a short note: "This is an independent demo built for a software engineering assessment. It uses sample data only."</small></div>
+  <div class="phone">
+    <div class="appbar"><span class="brand"><span class="mark"><svg class="i"><use href="#plane"/></svg></span>Flight Arrival Details</span></div>
+    <main>
+      <div class="card">
+        <h2>Welcome! Let us know when you arrive</h2>
+        <p class="lead">Sign in to share your arrival flight details for your upcoming vacation.</p>
+        <p class="small" style="margin-bottom:8px"><b style="color:var(--text)">You'll need:</b></p>
+        <ul class="small" style="margin:0 0 22px;padding-left:20px">
+          <li>Your airline and flight number</li>
+          <li>Your arrival date and time</li>
+          <li>How many people are traveling</li>
+        </ul>
+        <div class="field">
+          <label>Email</label>
+          <div class="input">reviewer@example.com</div>
+        </div>
+        <div class="field">
+          <label>Password</label>
+          <div class="pw">
+            <div class="input">••••••••••••</div>
+            <button class="btn-sm" aria-pressed="false"><svg class="i"><use href="#eye"/></svg>Show</button>
+          </div>
+          <p class="small" style="margin-top:8px">Forgot your password? Contact your vacation representative.</p>
+        </div>
+        <button class="btn primary">Sign in</button>
+        <p class="small" style="margin-top:16px">Use the email and password you were given.</p>
+      </div>
+      <p class="small" style="text-align:center;margin:16px 0 8px"><a href="#" style="color:var(--green-700);font-weight:600;display:inline-block;padding:10px 4px;min-height:44px">About this site</a></p>
+    </main>
+  </div>
+</div>
+
+<!-- 2 Sign in failed -->
+<div class="shot">
+  <div class="cap">2 · Sign-in failed<small>Same message for a wrong email or password. After repeated tries: "Too many attempts. Please wait a few minutes and try again."</small></div>
+  <div class="phone">
+    <div class="appbar"><span class="brand"><span class="mark"><svg class="i"><use href="#plane"/></svg></span>Flight Arrival Details</span></div>
+    <main>
+      <div class="card">
+        <h2>Welcome! Let us know when you arrive</h2>
+        <div class="alert error" role="alert"><svg class="i"><use href="#alert"/></svg><p>Email or password is incorrect. Check them and try again.</p></div>
+        <div class="field">
+          <label>Email</label>
+          <div class="input">reviewer@example.com</div>
+        </div>
+        <div class="field">
+          <label>Password</label>
+          <div class="pw">
+            <div class="input focus">&nbsp;</div>
+            <button class="btn-sm" aria-pressed="false"><svg class="i"><use href="#eye"/></svg>Show</button>
+          </div>
+          <p class="small" style="margin-top:8px">Forgot your password? Contact your vacation representative.</p>
+        </div>
+        <button class="btn primary">Sign in</button>
+        <p class="small" style="margin-top:16px">Use the email and password you were given.</p>
+      </div>
+    </main>
+  </div>
+</div>
+
+<!-- 3 Form -->
+<div class="shot">
+  <div class="cap">3 · Flight form<small>Empty flight number and people count. Date and time stacked. No counter until near the limit.</small></div>
+  <div class="phone">
+    <div class="appbar"><span class="brand"><span class="mark"><svg class="i"><use href="#plane"/></svg></span>Flight Arrival Details</span><button class="btn-sm">Sign out</button></div>
+    <main>
+      <div class="card">
+        <ol class="steps" aria-label="Progress"><li class="cur" aria-current="step"><span class="dot">1</span>Flight</li><li><span class="dot">2</span>Review</li><li><span class="dot">3</span>Done</li></ol>
+        <h2>Your arrival flight</h2>
+        <p class="lead">Enter the flight that <b>lands at your vacation destination</b>. If you have a connection, enter the last flight.</p>
+        <div class="field">
+          <label>Airline</label>
+          <div class="input focus">Amer</div>
+          <div class="suggest">
+            <div class="active">American Airlines <small>AA</small></div>
+            <div>Aeroméxico <small>AM</small></div>
+          </div>
+          <p class="hint" style="margin-top:8px">Not listed? Just type the airline name.</p>
+        </div>
+        <div class="field">
+          <label>Flight number</label>
+          <p class="hint">Shown on your booking, e.g. AA1234</p>
+          <div class="input">&nbsp;</div>
+        </div>
+        <div class="field">
+          <label>Arrival date</label>
+          <p class="hint">The date you land. On an overnight flight, this may be the day after you leave.</p>
+          <div class="input"><span class="ph">mm / dd / yyyy</span><svg class="i trail"><use href="#cal"/></svg></div>
+        </div>
+        <div class="field">
+          <label>Arrival time</label>
+          <p class="hint">Local time at the airport where you land</p>
+          <div class="input"><span class="ph">-- : -- --</span><svg class="i trail"><use href="#clock"/></svg></div>
+        </div>
+        <div class="field">
+          <label>Number of people</label>
+          <p class="hint">Everyone arriving on this flight, including you</p>
+          <div class="input" style="width:140px">&nbsp;</div>
+        </div>
+        <div class="field">
+          <label>Comments <span class="opt">(optional)</span></label>
+          <p class="hint">Anything we should know, like an infant, extra luggage or mobility help. Don't include passport numbers, payment details or medical information.</p>
+          <textarea class="input"></textarea>
+        </div>
+        <button class="btn primary">Continue</button>
+      </div>
+    </main>
+  </div>
+</div>
+
+<!-- 4 Errors + warnings -->
+<div class="shot">
+  <div class="cap">4 · Errors and soft warnings<small>The summary takes focus and links to fields. Warnings (amber) never block.</small></div>
+  <div class="phone">
+    <div class="appbar"><span class="brand"><span class="mark"><svg class="i"><use href="#plane"/></svg></span>Flight Arrival Details</span><button class="btn-sm">Sign out</button></div>
+    <main>
+      <div class="card">
+        <ol class="steps" aria-label="Progress"><li class="cur" aria-current="step"><span class="dot">1</span>Flight</li><li><span class="dot">2</span>Review</li><li><span class="dot">3</span>Done</li></ol>
+        <div class="alert error" tabindex="-1"><svg class="i"><use href="#alert"/></svg><div><h3>There is a problem</h3><ul><li><a href="#">Enter your flight number</a></li><li><a href="#">Number of people must be 1 or more</a></li></ul></div></div>
+        <div class="field">
+          <label>Airline</label>
+          <div class="input">American Airlines</div>
+        </div>
+        <div class="field">
+          <label>Flight number</label>
+          <p class="hint">Shown on your booking, e.g. AA1234</p>
+          <div class="input invalid">&nbsp;</div>
+          <div class="err"><svg class="i"><use href="#alert"/></svg>Enter your flight number</div>
+        </div>
+        <div class="field">
+          <label>Arrival date</label>
+          <p class="hint">The date you land. On an overnight flight, this may be the day after you leave.</p>
+          <div class="input">01 / 15 / 2026<svg class="i trail"><use href="#cal"/></svg></div>
+          <div class="wmsg"><svg class="i"><use href="#warn"/></svg>This date is in the past. Check your arrival date.</div>
+        </div>
+        <div class="field">
+          <label>Number of people</label>
+          <p class="hint">Everyone arriving on this flight, including you</p>
+          <div class="input invalid" style="width:140px">0</div>
+          <div class="err"><svg class="i"><use href="#alert"/></svg>Number of people must be 1 or more</div>
+        </div>
+        <button class="btn primary">Continue</button>
+      </div>
+    </main>
+  </div>
+</div>
+
+<!-- 5 Review -->
+<div class="shot">
+  <div class="cap">5 · Review before submitting<small>Scannable summary with the weekday. Real mismatch: Delta + AA1234.</small></div>
+  <div class="phone">
+    <div class="appbar"><span class="brand"><span class="mark"><svg class="i"><use href="#plane"/></svg></span>Flight Arrival Details</span><button class="btn-sm">Sign out</button></div>
+    <main>
+      <div class="card">
+        <ol class="steps" aria-label="Progress"><li class="done"><span class="dot"><svg class="i"><use href="#check"/></svg></span>Flight</li><li class="cur" aria-current="step"><span class="dot">2</span>Review</li><li><span class="dot">3</span>Done</li></ol>
+        <h2>Check your details</h2>
+        <p class="lead">Make sure everything matches your booking. Your details are not sent until you select Confirm and send.</p>
+        <dl class="sum">
+          <div><svg class="i"><use href="#plane"/></svg><span><dt>Airline</dt><dd>Delta Air Lines</dd></span></div>
+          <div><svg class="i"><use href="#tag"/></svg><span><dt>Flight number</dt><dd>AA1234</dd></span></div>
+          <div><svg class="i"><use href="#cal"/></svg><span><dt>Arrival</dt><dd>Friday, January 15, 2027<span class="sub">2:30 PM local time</span></dd></span></div>
+          <div><svg class="i"><use href="#users"/></svg><span><dt>People</dt><dd>2</dd></span></div>
+          <div><svg class="i"><use href="#note"/></svg><span><dt>Comments</dt><dd style="font-weight:400;font-size:17px">Traveling with an infant</dd></span></div>
+        </dl>
+        <div class="wmsg" style="margin:-4px 0 20px"><svg class="i"><use href="#warn"/></svg><span>AA flight numbers are usually American Airlines, not Delta Air Lines. Check that both match your booking. If they do, you can continue.</span></div>
+        <button class="btn primary">Confirm and send</button>
+        <button class="btn secondary">Edit details</button>
+      </div>
+    </main>
+  </div>
+</div>
+
+<!-- 6 Submitting -->
+<div class="shot">
+  <div class="cap">6 · Submitting<small>One request only. Sign out disabled. Leaving shows the browser's own "Leave site?" prompt.</small></div>
+  <div class="phone">
+    <div class="appbar"><span class="brand"><span class="mark"><svg class="i"><use href="#plane"/></svg></span>Flight Arrival Details</span><button class="btn-sm" disabled>Sign out</button></div>
+    <main>
+      <div class="card">
+        <ol class="steps" aria-label="Progress"><li class="done"><span class="dot"><svg class="i"><use href="#check"/></svg></span>Flight</li><li class="cur" aria-current="step"><span class="dot">2</span>Review</li><li><span class="dot">3</span>Done</li></ol>
+        <h2>Check your details</h2>
+        <p class="lead">Make sure everything matches your booking. Your details are not sent until you select Confirm and send.</p>
+        <dl class="sum">
+          <div><svg class="i"><use href="#plane"/></svg><span><dt>Airline</dt><dd>American Airlines</dd></span></div>
+          <div><svg class="i"><use href="#tag"/></svg><span><dt>Flight number</dt><dd>AA1234</dd></span></div>
+          <div><svg class="i"><use href="#cal"/></svg><span><dt>Arrival</dt><dd>Friday, January 15, 2027<span class="sub">2:30 PM local time</span></dd></span></div>
+          <div><svg class="i"><use href="#users"/></svg><span><dt>People</dt><dd>2</dd></span></div>
+          <div><svg class="i"><use href="#note"/></svg><span><dt>Comments</dt><dd style="font-weight:400;font-size:17px;color:var(--muted)">Not provided</dd></span></div>
+        </dl>
+        <button class="btn primary busy" aria-disabled="true"><span class="spinner" aria-hidden="true"></span>Submitting…</button>
+        <p class="small" style="text-align:center;margin-top:12px" role="status">Sending your details. Please keep this page open.</p>
+      </div>
+    </main>
+  </div>
+</div>
+
+<!-- 7 Success -->
+<div class="shot">
+  <div class="cap">7 · Success<small>Steps removed so the check is the first thing seen. Heading takes focus. No "submit another". No pickup claims.</small></div>
+  <div class="phone">
+    <div class="appbar"><span class="brand"><span class="mark"><svg class="i"><use href="#plane"/></svg></span>Flight Arrival Details</span><button class="btn-sm">Sign out</button></div>
+    <main>
+      <div class="card">
+        <div class="hero">
+          <span class="ok"><svg class="i"><use href="#check"/></svg></span>
+          <h2 tabindex="-1">You're all set</h2>
+          <p>We've received your flight details.</p>
+        </div>
+        <dl class="sum">
+          <div><svg class="i"><use href="#plane"/></svg><span><dt>Airline</dt><dd>American Airlines</dd></span></div>
+          <div><svg class="i"><use href="#tag"/></svg><span><dt>Flight number</dt><dd>AA1234</dd></span></div>
+          <div><svg class="i"><use href="#cal"/></svg><span><dt>Arrival</dt><dd>Friday, January 15, 2027<span class="sub">2:30 PM local time</span></dd></span></div>
+          <div><svg class="i"><use href="#users"/></svg><span><dt>People</dt><dd>2</dd></span></div>
+        </dl>
+        <p class="lead">There's nothing else you need to do.</p>
+        <button class="btn secondary">Sign out</button>
+      </div>
+    </main>
+  </div>
+</div>
+
+<!-- 8 Uncertain -->
+<div class="shot">
+  <div class="cap">8 · Uncertain (timeout, network or server error)<small>Also shown after a refresh while sending, and for 408, 409, 429 and unexpected statuses. Duplicate risk stated before the secondary Try again. Never retries automatically.</small></div>
+  <div class="phone">
+    <div class="appbar"><span class="brand"><span class="mark"><svg class="i"><use href="#plane"/></svg></span>Flight Arrival Details</span><button class="btn-sm">Sign out</button></div>
+    <main>
+      <div class="card">
+        <ol class="steps" aria-label="Progress"><li class="done"><span class="dot"><svg class="i"><use href="#check"/></svg></span>Flight</li><li class="cur" aria-current="step"><span class="dot">2</span>Review</li><li><span class="dot">3</span>Done</li></ol>
+        <div class="alert warning" tabindex="-1"><svg class="i"><use href="#warn"/></svg><div><h3>We couldn't confirm that your details were received.</h3><p>Please contact your vacation representative to check before trying again.</p></div></div>
+        <dl class="sum">
+          <div><svg class="i"><use href="#plane"/></svg><span><dt>Airline</dt><dd>American Airlines</dd></span></div>
+          <div><svg class="i"><use href="#tag"/></svg><span><dt>Flight number</dt><dd>AA1234</dd></span></div>
+          <div><svg class="i"><use href="#cal"/></svg><span><dt>Arrival</dt><dd>Friday, January 15, 2027<span class="sub">2:30 PM local time</span></dd></span></div>
+          <div><svg class="i"><use href="#users"/></svg><span><dt>People</dt><dd>2</dd></span></div>
+        </dl>
+        <p class="small" style="margin-bottom:12px">If you try again, your details may be sent twice.</p>
+        <button class="btn secondary">Try again</button>
+      </div>
+    </main>
+  </div>
+</div>
+
+<!-- 9 Not accepted -->
+<div class="shot">
+  <div class="cap">9 · Not accepted (400, 422, or 2xx with a rejection body)<small>Entries kept. One action: edit and submit again.</small></div>
+  <div class="phone">
+    <div class="appbar"><span class="brand"><span class="mark"><svg class="i"><use href="#plane"/></svg></span>Flight Arrival Details</span><button class="btn-sm">Sign out</button></div>
+    <main>
+      <div class="card">
+        <ol class="steps" aria-label="Progress"><li class="done"><span class="dot"><svg class="i"><use href="#check"/></svg></span>Flight</li><li class="cur" aria-current="step"><span class="dot">2</span>Review</li><li><span class="dot">3</span>Done</li></ol>
+        <div class="alert error" tabindex="-1"><svg class="i"><use href="#alert"/></svg><div><h3>Your details were not accepted</h3><p>Check them and try again. Everything you entered has been kept. If they're correct, contact your vacation representative.</p></div></div>
+        <dl class="sum">
+          <div><svg class="i"><use href="#plane"/></svg><span><dt>Airline</dt><dd>American Airlines</dd></span></div>
+          <div><svg class="i"><use href="#tag"/></svg><span><dt>Flight number</dt><dd>AA1234</dd></span></div>
+          <div><svg class="i"><use href="#cal"/></svg><span><dt>Arrival</dt><dd>Friday, January 15, 2027<span class="sub">2:30 PM local time</span></dd></span></div>
+          <div><svg class="i"><use href="#users"/></svg><span><dt>People</dt><dd>2</dd></span></div>
+        </dl>
+        <button class="btn primary">Edit details</button>
+      </div>
+    </main>
+  </div>
+</div>
+
+<!-- 10 Offline -->
+<div class="shot">
+  <div class="cap">10 · Offline<small>Steps shown on purpose: the guest is still at step 2 and safe to retry.</small></div>
+  <div class="phone">
+    <div class="appbar"><span class="brand"><span class="mark"><svg class="i"><use href="#plane"/></svg></span>Flight Arrival Details</span><button class="btn-sm">Sign out</button></div>
+    <main>
+      <div class="card">
+        <ol class="steps" aria-label="Progress"><li class="done"><span class="dot"><svg class="i"><use href="#check"/></svg></span>Flight</li><li class="cur" aria-current="step"><span class="dot">2</span>Review</li><li><span class="dot">3</span>Done</li></ol>
+        <div class="alert info" tabindex="-1"><svg class="i"><use href="#wifioff"/></svg><div><h3>You appear to be offline</h3><p>Nothing was sent. Check your internet connection and try again. Everything you entered has been kept.</p></div></div>
+        <dl class="sum">
+          <div><svg class="i"><use href="#plane"/></svg><span><dt>Airline</dt><dd>American Airlines</dd></span></div>
+          <div><svg class="i"><use href="#tag"/></svg><span><dt>Flight number</dt><dd>AA1234</dd></span></div>
+          <div><svg class="i"><use href="#cal"/></svg><span><dt>Arrival</dt><dd>Friday, January 15, 2027<span class="sub">2:30 PM local time</span></dd></span></div>
+          <div><svg class="i"><use href="#users"/></svg><span><dt>People</dt><dd>2</dd></span></div>
+        </dl>
+        <button class="btn primary">Try again</button>
+      </div>
+    </main>
+  </div>
+</div>
+
+<!-- 11 Config error -->
+<div class="shot">
+  <div class="cap">11 · Setup problem (missing token, or 401/403)<small>Steps hidden: a system problem, not a step. Entries kept, no retry. Variant for 401/403, where a request was sent: "We couldn't submit your details because of a setup problem. Please contact your vacation representative."</small></div>
+  <div class="phone">
+    <div class="appbar"><span class="brand"><span class="mark"><svg class="i"><use href="#plane"/></svg></span>Flight Arrival Details</span><button class="btn-sm">Sign out</button></div>
+    <main>
+      <div class="card">
+        <div class="alert error" tabindex="-1" style="margin:0"><svg class="i"><use href="#alert"/></svg><div><h3>This page isn't set up correctly</h3><p>Nothing was sent. This isn't something you can fix. Please contact your vacation representative.</p></div></div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<!-- 12 Already submitted -->
+<div class="shot">
+  <div class="cap">12 · Already submitted (refresh in the same tab)<small>Shown after any refresh following success (sessionStorage flag with timestamp). Steps removed, matching Success.</small></div>
+  <div class="phone">
+    <div class="appbar"><span class="brand"><span class="mark"><svg class="i"><use href="#plane"/></svg></span>Flight Arrival Details</span><button class="btn-sm">Sign out</button></div>
+    <main>
+      <div class="card">
+        <div class="hero">
+          <span class="ok"><svg class="i"><use href="#check"/></svg></span>
+          <h2 tabindex="-1">Already submitted</h2>
+          <p>Submitted Tue, Dec 22 at 2:41 PM</p>
+        </div>
+        <p class="lead">There's nothing else you need to do. If something is wrong, contact your vacation representative.</p>
+        <button class="btn secondary">Sign out</button>
+      </div>
+    </main>
+  </div>
+</div>
+
+<!-- Desktop -->
+<div class="shot">
+  <div class="cap" style="width:auto">13 · Desktop form (≥ 1024 px)<small>Date and time side by side. Help panel. The counter appears near the limit.</small></div>
+  <div class="desk">
+    <div class="bar"><i></i><i></i><i></i></div>
+    <div class="appbar"><span class="brand"><span class="mark"><svg class="i"><use href="#plane"/></svg></span>Flight Arrival Details</span><button class="btn-sm">Sign out</button></div>
+    <main>
+      <div class="card" style="padding:32px">
+        <ol class="steps" aria-label="Progress" style="max-width:420px"><li class="cur" aria-current="step"><span class="dot">1</span>Flight</li><li><span class="dot">2</span>Review</li><li><span class="dot">3</span>Done</li></ol>
+        <h2>Your arrival flight</h2>
+        <p class="lead">Enter the flight that <b>lands at your vacation destination</b>. If you have a connection, enter the last flight.</p>
+        <div class="row2">
+          <div class="field"><label>Airline</label><p class="hint">Not listed? Just type it.</p><div class="input">American Airlines</div></div>
+          <div class="field"><label>Flight number</label><p class="hint">Shown on your booking, e.g. AA1234</p><div class="input">AA1234</div></div>
+        </div>
+        <div class="row2">
+          <div class="field"><label>Arrival date</label><p class="hint">The date you land. On an overnight flight, this may be the day after you leave.</p><div class="input">01 / 15 / 2027<svg class="i trail"><use href="#cal"/></svg></div></div>
+          <div class="field"><label>Arrival time</label><p class="hint">Local time where you land</p><div class="input">02 : 30 PM<svg class="i trail"><use href="#clock"/></svg></div></div>
+        </div>
+        <div class="field"><label>Number of people</label><p class="hint">Everyone arriving on this flight, including you</p><div class="input" style="width:160px">2</div></div>
+        <div class="field"><label>Comments <span class="opt">(optional)</span></label><p class="hint">Anything we should know, like an infant, extra luggage or mobility help. Don't include passport numbers, payment details or medical information.</p><textarea class="input">We're traveling with an infant and a stroller, plus two large suitcases and a set of golf clubs. Our connecting flight from Atlanta is sometimes delayed, so we may land later than shown…</textarea><div class="counter">48 characters left</div></div>
+        <button class="btn primary" style="width:260px">Continue</button>
+      </div>
+      <aside class="aside">
+        <h3>Where to find this</h3>
+        <ul>
+          <li>Your airline booking confirmation email or app.</li>
+          <li>Use your <b>last</b> flight if you have a connection.</li>
+          <li>Arrival time is the <b>local time</b> at the airport where you land.</li>
+        </ul>
+        <p style="margin:0"><b>Need help?</b> Contact your vacation representative.</p>
+      </aside>
+    </main>
+  </div>
+</div>
+
+<!-- Desktop review -->
+<div class="shot">
+  <div class="cap" style="width:auto">14 · Desktop review<small>Same card centred at about 640 px. One column, no help panel. Buttons side by side.</small></div>
+  <div class="desk">
+    <div class="bar"><i></i><i></i><i></i></div>
+    <div class="appbar"><span class="brand"><span class="mark"><svg class="i"><use href="#plane"/></svg></span>Flight Arrival Details</span><button class="btn-sm">Sign out</button></div>
+    <main style="display:block;max-width:688px">
+      <div class="card" style="padding:32px">
+        <ol class="steps" aria-label="Progress" style="max-width:420px"><li class="done"><span class="dot"><svg class="i"><use href="#check"/></svg></span>Flight</li><li class="cur" aria-current="step"><span class="dot">2</span>Review</li><li><span class="dot">3</span>Done</li></ol>
+        <h2>Check your details</h2>
+        <p class="lead">Make sure everything matches your booking. Your details are not sent until you select Confirm and send.</p>
+        <dl class="sum">
+          <div><svg class="i"><use href="#plane"/></svg><span><dt>Airline</dt><dd>American Airlines</dd></span></div>
+          <div><svg class="i"><use href="#tag"/></svg><span><dt>Flight number</dt><dd>AA1234</dd></span></div>
+          <div><svg class="i"><use href="#cal"/></svg><span><dt>Arrival</dt><dd>Friday, January 15, 2027<span class="sub">2:30 PM local time</span></dd></span></div>
+          <div><svg class="i"><use href="#users"/></svg><span><dt>People</dt><dd>2</dd></span></div>
+          <div><svg class="i"><use href="#note"/></svg><span><dt>Comments</dt><dd style="font-weight:400;font-size:17px">Traveling with an infant</dd></span></div>
+        </dl>
+        <div style="display:flex;gap:12px"><button class="btn primary" style="width:auto;padding:12px 28px">Confirm and send</button><button class="btn secondary" style="width:auto;margin-top:0;padding:12px 28px">Edit details</button></div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<!-- Desktop success -->
+<div class="shot">
+  <div class="cap" style="width:auto">15 · Desktop success<small>Same centred card. The check comes first. One action.</small></div>
+  <div class="desk">
+    <div class="bar"><i></i><i></i><i></i></div>
+    <div class="appbar"><span class="brand"><span class="mark"><svg class="i"><use href="#plane"/></svg></span>Flight Arrival Details</span><button class="btn-sm">Sign out</button></div>
+    <main style="display:block;max-width:688px">
+      <div class="card" style="padding:24px 32px 32px">
+        <div class="hero" style="margin:-24px -32px 24px">
+          <span class="ok"><svg class="i"><use href="#check"/></svg></span>
+          <h2 tabindex="-1">You're all set</h2>
+          <p>We've received your flight details.</p>
+        </div>
+        <dl class="sum">
+          <div><svg class="i"><use href="#plane"/></svg><span><dt>Airline</dt><dd>American Airlines</dd></span></div>
+          <div><svg class="i"><use href="#tag"/></svg><span><dt>Flight number</dt><dd>AA1234</dd></span></div>
+          <div><svg class="i"><use href="#cal"/></svg><span><dt>Arrival</dt><dd>Friday, January 15, 2027<span class="sub">2:30 PM local time</span></dd></span></div>
+          <div><svg class="i"><use href="#users"/></svg><span><dt>People</dt><dd>2</dd></span></div>
+        </dl>
+        <p class="lead">There's nothing else you need to do.</p>
+        <button class="btn secondary" style="width:auto;padding:12px 28px">Sign out</button>
+      </div>
+    </main>
+  </div>
+</div>
+
+</div>
+</body>
+</html>
