@@ -23,3 +23,26 @@
 **Limits:** the guards are user-experience controls. The application code is public, and the assessment API does not check the Firebase session (see [security.md](security.md)). There is no self-service password reset; see [design/README.md](design/README.md#sign-in-decisions).
 
 **Testing seam:** the app talks to Firebase through a small `AuthBackend` interface (`src/app/auth/auth-backend.ts`). Unit tests replace it with an in-memory fake, so they never contact Firebase.
+
+## ADR-002: Airline suggestions
+
+**Status:** accepted, 2026-12-22.
+
+**Decision:** the Airline field uses the combobox and listbox from `@angular/aria` 22.3.4, which needs `@angular/cdk` 22.3.4. Both are pinned to exact versions. The list is positioned with CSS directly under the input, not with the CDK overlay.
+
+**Why:** the first version used the browser's `<datalist>`. In user acceptance testing it worked, but browsers drew the list too narrow, away from the field and too tall, and "AA" listed unrelated airlines because the browser decides how to match. Angular Aria is Angular's own accessible, unstyled component set (stable since Angular 22): it supplies the combobox roles, `aria-activedescendant`, keyboard handling and option selection, and our CSS supplies the look. A hand-built ARIA combobox was ruled out.
+
+| Option                            | Why not chosen                                                                                                                                        |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Keep `<datalist>`                 | Placement, width, height and matching are decided by each browser and cannot be styled                                                                |
+| Angular Aria with the CDK overlay | Measured +84.5 kB (+18.6 kB compressed) on the initial bundle, over the 500 kB budget; the overlay was about 49 kB of that, only to position the list |
+| Angular Material autocomplete     | Brings Material's theme and styles, which would have to be overridden to match the design; not measured                                               |
+| **Angular Aria, CSS positioning** | Chosen: measured +33.2 kB (+7.4 kB compressed), within the budget                                                                                     |
+
+**Reactive Forms stays the only source of the value.** The Aria combobox writes the input's value itself, so the input does not also use `formControlName`. The form control's value is passed in, and typing or picking updates the control (`onAirlineInput`, `commitAirline` in `flight-page.ts`). Validation, warnings, the payload and Edit details all read the form control, as before.
+
+**Trade-offs:**
+
+- The list always opens below the input; it does not flip above it. On a phone its height is fitted to the space above the keyboard (`visualViewport`), at least 3 rows, and the page scrolls to show it.
+- The list opens once the guest types; an empty field shows no list.
+- The initial bundle is about 2.5 kB under the 500 kB warning budget. The budget is unchanged. If later work exceeds it, loading the flight page on demand (a lazy route) would move this code out of the initial bundle.

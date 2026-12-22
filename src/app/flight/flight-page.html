@@ -44,16 +44,57 @@
         <div class="row2">
           <div class="field">
             <label for="airline">Airline</label>
-            <input
-              id="airline"
-              class="input"
-              type="text"
-              formControlName="airline"
-              autocomplete="off"
-              [class.invalid]="errorFor('airline')"
-              [attr.aria-invalid]="errorFor('airline') ? true : null"
-              [attr.aria-describedby]="describedBy('airline')"
-            />
+            <p class="hint" id="airline-hint">
+              Start typing to see suggestions. Not listed? Just type the airline name.
+            </p>
+            <!-- Angular Aria combobox. It writes the input's value, so the form control is bound one
+                 way in and updated from its output, never through formControlName as well. -->
+            <div class="combo">
+              <input
+                id="airline"
+                class="input"
+                type="text"
+                autocomplete="off"
+                spellcheck="false"
+                ngCombobox
+                #airlineCombobox="ngCombobox"
+                [value]="value().airline"
+                (valueChange)="onAirlineInput($event)"
+                (blur)="form.controls.airline.markAsTouched()"
+                [class.invalid]="errorFor('airline')"
+                [attr.aria-invalid]="errorFor('airline') ? true : null"
+                [attr.aria-describedby]="describedBy('airline')"
+              />
+              <ng-template ngComboboxPopup [combobox]="airlineCombobox">
+                <div
+                  class="combo-list"
+                  ngListbox
+                  ngComboboxWidget
+                  #airlineList="ngListbox"
+                  aria-label="Airline suggestions"
+                  focusMode="activedescendant"
+                  selectionMode="explicit"
+                  [tabindex]="-1"
+                  [activeDescendant]="airlineList.activeDescendant()"
+                  [(value)]="airlineSelected"
+                  (click)="commitAirline()"
+                  (keydown.enter)="commitAirline()"
+                >
+                  @for (airline of airlineMatches(); track airline.code) {
+                    <div
+                      class="combo-option"
+                      ngOption
+                      [value]="airline.name"
+                      [label]="airline.name"
+                    >
+                      <span>{{ airline.name }}</span><span class="code"
+                        ><span class="visually-hidden">, code </span>{{ airline.code }}</span
+                      >
+                    </div>
+                  }
+                </div>
+              </ng-template>
+            </div>
             @if (errorFor('airline'); as message) {
               <p class="err" id="airline-error">
                 <svg class="i" aria-hidden="true"><use href="#alert" /></svg>
@@ -91,6 +132,13 @@
             }
           </div>
         </div>
+        <!-- About both fields above, so it sits under the pair (full width on desktop). -->
+        @if (pairWarning(); as message) {
+          <p class="wmsg pair" id="match-warning">
+            <svg class="i" aria-hidden="true"><use href="#warn" /></svg>
+            <span><span class="visually-hidden">Warning: </span>{{ message }}</span>
+          </p>
+        }
 
         <div class="row2">
           <div class="field">
@@ -103,6 +151,7 @@
               class="input"
               type="date"
               formControlName="arrivalDate"
+              [class.empty]="!form.controls.arrivalDate.value"
               [class.invalid]="errorFor('arrivalDate')"
               [attr.aria-invalid]="errorFor('arrivalDate') ? true : null"
               [attr.aria-describedby]="describedBy('arrivalDate')"
@@ -132,6 +181,7 @@
               class="input"
               type="time"
               formControlName="arrivalTime"
+              [class.empty]="!form.controls.arrivalTime.value"
               [class.invalid]="errorFor('arrivalTime')"
               [attr.aria-invalid]="errorFor('arrivalTime') ? true : null"
               [attr.aria-describedby]="describedBy('arrivalTime')"
@@ -270,10 +320,10 @@
           />
         }
 
-        @for (warning of warnings(); track warning.field) {
+        @for (message of reviewWarnings(); track message) {
           <p class="wmsg review-warning">
             <svg class="i" aria-hidden="true"><use href="#warn" /></svg>
-            <span><span class="visually-hidden">Warning: </span>{{ warning.message }}</span>
+            <span><span class="visually-hidden">Warning: </span>{{ message }}</span>
           </p>
         }
 

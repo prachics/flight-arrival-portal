@@ -2,6 +2,8 @@
 // Copy comes from docs/design/README.md. No Date objects are used for the guest's values, so a
 // time zone can never shift the arrival date.
 
+import { airlineForFlightNumber, findAirline } from './airlines';
+
 export type FlightField =
   'airline' | 'flightNumber' | 'arrivalDate' | 'arrivalTime' | 'numOfGuests' | 'comments';
 
@@ -115,6 +117,23 @@ export function flightWarnings(v: FlightFormValue, today: string): FieldMessage[
     add('numOfGuests', "That's a large group. Check the number of people on this flight.");
 
   return warnings;
+}
+
+/**
+ * The one warning about two fields: the flight number's code belongs to a different listed airline.
+ * Only when both are valid and recognised, so an unlisted airline or code never warns. Never blocks:
+ * partner (codeshare) flights legitimately carry another airline's code.
+ */
+export function airlineMismatch(v: FlightFormValue): string | null {
+  const invalid = new Set(flightErrors(v).map((e) => e.field));
+  if (invalid.has('airline') || invalid.has('flightNumber')) return null;
+  const usual = airlineForFlightNumber(normalizeFlightNumber(v.flightNumber));
+  const entered = findAirline(v.airline);
+  if (!usual || !entered || usual === entered) return null;
+  return (
+    `Check your airline and flight number. ${usual.code} usually belongs to ${usual.name}. ` +
+    'If your booking shows both, you can continue.'
+  );
 }
 
 /** The guest's local calendar date as "YYYY-MM-DD". */

@@ -1,6 +1,7 @@
 import {
   FlightFormValue,
   flightErrors,
+  airlineMismatch,
   flightWarnings,
   formatArrivalTime,
   isRealDate,
@@ -153,7 +154,7 @@ describe('flightWarnings (never errors)', () => {
 
   it('typical flight numbers do not warn, including digit designators and leading zeros', () => {
     for (const flightNumber of ['AA1', 'U2 2451', '3U8633', 'BA-0012', 'AAL1234', 'DL 123A'])
-      expect(warningsFor({ flightNumber }), flightNumber).toEqual([]);
+      expect(warningsFor({ airline: 'Island Hopper Air', flightNumber }), flightNumber).toEqual([]);
   });
 
   it('unusual flight numbers warn but stay valid', () => {
@@ -163,6 +164,10 @@ describe('flightWarnings (never errors)', () => {
         "This doesn't look like a typical flight number, like AA1234. Check your booking.",
       ]);
     }
+  });
+
+  it('the airline mismatch is not a field warning', () => {
+    expect(warningsFor({ airline: 'Delta Air Lines' })).toEqual([]);
   });
 
   it('a field with a hard error gets no warning', () => {
@@ -191,5 +196,39 @@ describe('normalizing', () => {
     expect(formatArrivalTime('00:05')).toBe('12:05 AM');
     expect(formatArrivalTime('12:00')).toBe('12:00 PM');
     expect(formatArrivalTime('14:30')).toBe('2:30 PM');
+  });
+});
+
+describe('airlineMismatch (one warning about airline and flight number together)', () => {
+  const mismatch = (patch: Partial<FlightFormValue>) => airlineMismatch({ ...valid, ...patch });
+
+  it('names the flight number code and its usual airline, and says the guest can continue', () => {
+    expect(mismatch({ airline: 'Delta Air Lines', flightNumber: 'DL123' })).toBeNull();
+    expect(mismatch({ airline: 'Delta Air Lines' })).toBe(
+      'Check your airline and flight number. AA usually belongs to American Airlines. ' +
+        'If your booking shows both, you can continue.',
+    );
+    expect(mismatch({ airline: 'Frontier', flightNumber: 'b6 0123' })).toContain(
+      'B6 usually belongs to JetBlue.',
+    );
+  });
+
+  it('no mismatch for the same airline however it is typed, or for the flight number format', () => {
+    for (const airline of ['american', 'AMERICAN AIRLINES', ' American  Airlines ', 'AA'])
+      expect(mismatch({ airline }), airline).toBeNull();
+    for (const flightNumber of ['aa 0123', 'AA-12', ' aa1234 '])
+      expect(mismatch({ flightNumber }), flightNumber).toBeNull();
+    expect(mismatch({ airline: 'jetblue', flightNumber: 'B6123' })).toBeNull();
+  });
+
+  it('no mismatch for an unlisted airline, an unknown code, a three-letter designator or an unusual number', () => {
+    expect(mismatch({ airline: 'Island Hopper Air' })).toBeNull();
+    for (const flightNumber of ['ZZ123', 'AAL123', 'AA12345'])
+      expect(mismatch({ airline: 'Delta Air Lines', flightNumber }), flightNumber).toBeNull();
+  });
+
+  it('no mismatch while either field has a hard error', () => {
+    expect(mismatch({ airline: 'Delta'.padEnd(101, 'x'), flightNumber: 'AA1' })).toBeNull();
+    expect(mismatch({ airline: 'Delta', flightNumber: 'AA!1' })).toBeNull();
   });
 });

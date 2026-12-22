@@ -24,6 +24,18 @@ The development and uat builds (local runs and preview deployments) never send a
 
 The application only reduces accidental duplicates in one browser tab: one request at a time, no automatic retries, disabled buttons while sending, a best-effort "Leave site?" prompt, and a per-tab marker so a refresh shows the earlier result instead of the form. The marker needs session storage: if the browser blocks it or it is full, a refresh shows the form again with no duplicate warning, so the guest copy never promises that a refresh is safe. This is **not server-side idempotency**. A new tab, another device, or signing out and back in can send the same details again, and an uncertain outcome may already have been recorded. Real deduplication needs the API to accept an idempotency key or detect repeats; the assessment API does not document one, so none is sent.
 
+## Dependencies shipped to the browser
+
+| Package                                                          | Version          | Why                                                                                     |
+| ---------------------------------------------------------------- | ---------------- | --------------------------------------------------------------------------------------- |
+| `@angular/core`, `common`, `forms`, `router`, `platform-browser` | ^22.3.0 (locked) | The application framework                                                               |
+| `@angular/aria`                                                  | 22.3.4 (exact)   | Accessible airline suggestions ([ADR-002](architecture.md#adr-002-airline-suggestions)) |
+| `@angular/cdk`                                                   | 22.3.4 (exact)   | Required by `@angular/aria`, which needs this exact version                             |
+| `firebase`                                                       | 13.5.1           | Authentication                                                                          |
+| `rxjs`, `tslib`                                                  | locked           | Used by Angular                                                                         |
+
+`@angular/aria` and `@angular/cdk` are published by the Angular team under the MIT licence, have no install scripts and added no new packages (the CDK's `parse5` was already installed for the build tools). Exact versions mean an update is a deliberate change: both must move together, with Angular.
+
 ## Dependency audit
 
 **Assessed:** 2026-12-22, `npm audit`, Node 22.23.2, npm 10.9.8.
@@ -32,6 +44,8 @@ The application only reduces accidental duplicates in one browser tab: one reque
 | -------------------------------------------------------- | ---------------------- |
 | Packages shipped to the browser (`npm audit --omit=dev`) | 0 vulnerabilities      |
 | Development tools                                        | 13 moderate advisories |
+
+Adding `@angular/aria` and `@angular/cdk` (2026-12-22) changed neither result.
 
 The development advisories come from two transitive packages:
 

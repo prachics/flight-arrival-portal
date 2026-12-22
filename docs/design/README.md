@@ -16,7 +16,7 @@ This file is the single source for design rules, response handling and guest-fac
 - Product name: **Flight Arrival Details**. No client name, logo, slogan, imagery or matching layout anywhere in the app (UI text, `<title>`, meta tags, favicon, URL).
 - The green palette is inspired by the client's public website. No fonts, assets or layouts are copied.
 - `<meta name="robots" content="noindex">` on the app.
-- The sign-in screen only has an **"About this site"** link, which opens: *"This is an independent demo built for a software engineering assessment. It uses sample data only."* The full context is in the root README.
+- The sign-in screen only has an **"About this site"** link, which opens: _"This is an independent demo built for a software engineering assessment. It uses sample data only."_ The full context is in the root README.
 
 ## Sign-in decisions
 
@@ -26,20 +26,20 @@ This file is the single source for design rules, response handling and guest-fac
 
 ## Tokens
 
-| Token | Value | Use | Contrast |
-|---|---|---|---|
-| `--green-800` | `#1F4D1C` | headings | 9.8:1 on white |
-| `--green-700` | `#2A6226` | primary button, current step, icons | 7.3:1 with white text |
-| `--green-50` | `#EAF4E8` | success hero, done steps | green-700 text 6.5:1 |
-| `--text` | `#1F2937` | body | 13.8:1 on page |
-| `--muted` | `#4B5563` | hints | 7.1:1 on page, 7.6:1 on white |
-| `--border` | `#6B7280` | inputs, step outlines | 4.8:1 (needs 3:1) |
-| `--line` | `#E5E7EB` | decorative dividers only | n/a |
-| `--page` | `#FAF8F4` | page background | n/a |
-| error | `#B42318` / text `#8F1D14` / bg `#FEF3F2` | errors | 6.6:1 / 8.2:1 |
-| warning | `#A15C07` / text `#5C3A00` / bg `#FFF8E6` | soft warnings, uncertain | icon 4.9:1 / text 9.6:1 |
-| info | `#2F55A8` / text `#1E3A8A` / bg `#EEF4FF` | offline | icon 6.4:1 / text 9.4:1 |
-| focus | `#1D4ED8`, 2 px ring with a 3 px white gap | every focusable element | 6.7:1 |
+| Token         | Value                                      | Use                                 | Contrast                      |
+| ------------- | ------------------------------------------ | ----------------------------------- | ----------------------------- |
+| `--green-800` | `#1F4D1C`                                  | headings                            | 9.8:1 on white                |
+| `--green-700` | `#2A6226`                                  | primary button, current step, icons | 7.3:1 with white text         |
+| `--green-50`  | `#EAF4E8`                                  | success hero, done steps            | green-700 text 6.5:1          |
+| `--text`      | `#1F2937`                                  | body                                | 13.8:1 on page                |
+| `--muted`     | `#4B5563`                                  | hints                               | 7.1:1 on page, 7.6:1 on white |
+| `--border`    | `#6B7280`                                  | inputs, step outlines               | 4.8:1 (needs 3:1)             |
+| `--line`      | `#E5E7EB`                                  | decorative dividers only            | n/a                           |
+| `--page`      | `#FAF8F4`                                  | page background                     | n/a                           |
+| error         | `#B42318` / text `#8F1D14` / bg `#FEF3F2`  | errors                              | 6.6:1 / 8.2:1                 |
+| warning       | `#A15C07` / text `#5C3A00` / bg `#FFF8E6`  | soft warnings, uncertain            | icon 4.9:1 / text 9.6:1       |
+| info          | `#2F55A8` / text `#1E3A8A` / bg `#EEF4FF`  | offline                             | icon 6.4:1 / text 9.4:1       |
+| focus         | `#1D4ED8`, 2 px ring with a 3 px white gap | every focusable element             | 6.7:1                         |
 
 - **Type:** system font stack only, with no web fonts. Body and labels 17 px, hints 15 px, summary values 18 px, headings 25 px, success heading 28 px.
 - **Targets:** inputs 48 px, buttons 52 px, small buttons (Sign out, Show) 44 px.
@@ -50,6 +50,7 @@ This file is the single source for design rules, response handling and guest-fac
 ## Layout rules
 
 - Mobile first. Date and time are **stacked** below 1024 px and side by side at 1024 px and up.
+- Date and time keep the browser's native pickers. iPhone Safari gives them an intrinsic width and centred text, so there they lose the native box, fill the column like every other input, and show a calendar or clock icon; an empty control shows nothing until a value is picked, so it never looks filled before the form has a value.
 - Desktop: every screen uses the same card centred at about 640 px. The form alone adds a help panel. Review and outcome screens stay one column, with buttons side by side.
 - Outcome summaries show the four key rows (airline, flight number, arrival, people); Success adds Comments when they were entered. Review shows every field, and a blank comment shows as "Not provided".
 - **Progress steps (Flight → Review → Done)** are centred (at most 420 px wide) and shown on Form, Errors, Review, Submitting, Uncertain, Not accepted and Offline. They are **hidden** on:
@@ -69,14 +70,14 @@ This file is the single source for design rules, response handling and guest-fac
 
 ## Form fields
 
-| Field | Hint | Hard rule | Soft warning |
-|---|---|---|---|
-| Airline | "Not listed? Just type the airline name." (added with the suggestion list, Issue 6) | required, trimmed, ≤ 100 | none |
-| Flight number | "Shown on your booking, e.g. AA1234" (example in the hint only; the box starts empty) | required; letters, digits, space, hyphen; ≥ 1 digit; ≤ 10. Trim, upper-case, collapse spaces | unusual pattern; prefix maps to a different airline, codeshare allowed (Issue 6, with the airline list) |
-| Arrival date | "The date you land. On an overnight flight, this may be the day after you leave." | required, real date; sent as `YYYY-MM-DD` | in the past; more than 12 months ahead |
-| Arrival time | "The scheduled arrival time on your booking, in local time at the airport where you land" | required; sent as `HH:mm` | none |
-| Number of people | "Everyone arriving on this flight, including you" (starts empty) | whole number ≥ 1; sent as a number | more than 10 |
-| Comments (optional) | "Anything we should know, like an infant, extra luggage or mobility help. Don't include passport numbers, payment details or medical information." | trimmed, ≤ 1000; key omitted if blank | counter shown from 900 characters ("48 characters left") |
+| Field               | Hint                                                                                                                                                | Hard rule                                                                                    | Soft warning                                                                                           |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| Airline             | "Start typing to see suggestions. Not listed? Just type the airline name." Suggestions from the [airline list](#airline-list); any name is accepted | required, trimmed, ≤ 100                                                                     | none                                                                                                   |
+| Flight number       | "Shown on your booking, e.g. AA1234" (example in the hint only; the box starts empty)                                                               | required; letters, digits, space, hyphen; ≥ 1 digit; ≤ 10. Trim, upper-case, collapse spaces | unusual pattern (under the field). The airline mismatch is one warning for both fields, under the pair |
+| Arrival date        | "The date you land. On an overnight flight, this may be the day after you leave."                                                                   | required, real date; sent as `YYYY-MM-DD`                                                    | in the past; more than 12 months ahead                                                                 |
+| Arrival time        | "The scheduled arrival time on your booking, in local time at the airport where you land"                                                           | required; sent as `HH:mm`                                                                    | none                                                                                                   |
+| Number of people    | "Everyone arriving on this flight, including you" (starts empty)                                                                                    | whole number ≥ 1; sent as a number                                                           | more than 10                                                                                           |
+| Comments (optional) | "Anything we should know, like an infant, extra luggage or mobility help. Don't include passport numbers, payment details or medical information."  | trimmed, ≤ 1000; key omitted if blank                                                        | counter shown from 900 characters ("48 characters left")                                               |
 
 - **Assessment assumptions.** The length limits (airline 100, flight number 10, comments 1,000) are technical limits chosen for this assessment to keep requests a sensible size. They are not confirmed business rules. A flight number is normally 3 to 7 characters, so 10 leaves room for spaces and hyphens. Adjust them if the business confirms other limits.
 - **Flight number pattern.** The "typical" check allows two-character designators that mix letters and digits (U2, 3U, B6), three-letter codes (AAL), an optional space or hyphen, 1 to 4 digits with leading zeros, and an optional suffix letter. Anything else is a warning, never an error.
@@ -84,20 +85,37 @@ This file is the single source for design rules, response handling and guest-fac
 - **Dates.** "Past" and "more than a year away" compare against today in the guest's own time zone. The destination time zone is unknown, so both are warnings only.
 - **When errors show.** Nothing is validated before the first Continue. After it, an error updates or clears as soon as the guest corrects the field, and the error summary keeps only the remaining errors. A field that becomes invalid shows its error when the guest leaves it, never mid-typing. Warnings appear once the guest leaves the field (and as soon as an error is fixed), and are repeated on the review screen.
 
+## Airline list
+
+- **Suggestions.** The Airline field is an [Angular Aria](https://angular.dev/guide/aria/overview) combobox ([ADR-002](../architecture.md#adr-002-airline-suggestions)). Typing opens a list directly under the input, the same width, with the name on the left and the code on the right; screen readers hear "American Airlines, code AA". Picking a suggestion (Enter, click or tap) fills in the full name. Typing is never restricted: an unlisted airline simply shows no list.
+- **Order.** The exact two-character code first ("AA" gives only American Airlines), then names or aliases that start with the text ("del", "jal"), then names with a later word that starts with it ("zealand"). Alphabetical within each group. Generic words ("air", "airlines", "airways", "lines") are never matched on their own after the first word, so "airlines" lists nothing.
+- **Size.** At most about 5½ rows (264 px), so the cut-off row shows the list scrolls; each row is at least 44 px tall. On a phone the list is shortened to the space above the keyboard, never under 3 rows (the page scrolls to show it). Long names wrap; the list never scrolls sideways.
+- **Keys.** Arrow keys move the highlight (it scrolls into view), Enter picks it, Escape closes the list and keeps the text. While the list is open, Enter picks and does not submit the form; with no list open, Enter submits as before.
+- **Style.** Existing tokens only: the input keeps its border, error and focus styles; the highlighted row uses the green-50 background with a blue bar at the left (a system outline in Windows high-contrast mode).
+- **Coverage.** 48 carriers in `src/app/flight/airlines.ts`: the main US airlines (including low-cost and leisure carriers), Canada, Mexico, Central and South America, the Caribbean, and the largest European, Middle East and Asia-Pacific airlines that fly to North America. Regional brands (American Eagle, Delta Connection, United Express) fly under their partner's code and are left out on purpose.
+- **Provenance.** Compiled by hand for this assessment; no dataset was copied and nothing is fetched at runtime. Every code was looked up one at a time in IATA's public [airline code search](https://www.iata.org/en/publications/directories/code-search/) on **2026-12-22**, and each matched the intended airline. IATA lists legal company names (for example "Delta Air Lines Inc.", "Concesionaria Vuela Compania De Aviacion" for Volaris); the list uses the trading name guests see on their booking. Airline websites were not checked one by one.
+- **Flagged codes.**
+  - **Spirit Airlines (NK): removed.** IATA's code search returned no airline for NK, and spirit.com did not resolve, so neither the code nor the airline's current status could be confirmed. Guests can still type "Spirit"; it gets no mismatch check. Re-add only after confirming it.
+  - **AS, TS, JL: shared codes.** IATA marks a second holder as a "Controlled Duplicate" (Alpha Sky, Kazakhstan; Stratos, Uzbekistan; Jet Linx, a US private-jet operator). These do not overlap with the listed airlines' routes, and the warning says "usually", so the entries stay.
+  - **Hawaiian Airlines (HA): may change.** Still listed separately by IATA, but Alaska and Hawaiian are combining; recheck HA and AS before relying on the list long term.
+  - **easyJet (U2):** IATA lists U2 for easyJet UK. easyJet's European and Swiss companies have their own codes, but their flights are normally sold as U2.
+  - **LATAM (LA)** is listed by IATA under its former name, Lan Airlines; **TAP (TP)** as "TAP Portugal" (an alias here); **SAS (SK)** as "Scandinavian Airlines Systems".
+- **Matching for the mismatch warning.** Case, accents, spaces, hyphens, punctuation and a trailing "Airlines", "Airline", "Airways" or "Air" are ignored ("delta airlines" = "Delta Air Lines" = "Delta"); listed aliases cover the rest ("JAL", "TAP Portugal"); a typed code also counts ("AA"). The flight number's code is read only from a two-character designator (letters, or a letter and a digit either way round), with an optional space or hyphen and leading zeros. The warning shows only when both sides are recognised and differ. An unlisted airline, an unlisted code or a three-letter designator (AAL) never warns. It never blocks: codeshare flights legitimately carry a partner's code.
+
 ## Submission outcomes
 
 One request at a time: submit and Sign out are disabled while it is in flight. No automatic retries. Timeout is 20 s.
 
-| Condition | State | Screen | Entries |
-|---|---|---|---|
-| `navigator.onLine === false` before sending | offline: nothing sent | 10 | kept |
-| Token missing in the build | service problem: nothing sent | 11 | kept |
-| 2xx **and** the verified success body | success | 7 | n/a |
-| 2xx **and** the verified rejection body | not accepted | 9 | kept |
-| 2xx with any other body | uncertain | 8 | kept |
-| 400, 422 | couldn't complete (possibly received) | 9 (variant copy) | kept |
-| 401, 403 | service problem: request was sent, possibly received | 11 (variant copy) | kept |
-| 408, 409, 429, any other status, 5xx, network error (status 0), timeout | uncertain | 8 | kept |
+| Condition                                                               | State                                                | Screen            | Entries |
+| ----------------------------------------------------------------------- | ---------------------------------------------------- | ----------------- | ------- |
+| `navigator.onLine === false` before sending                             | offline: nothing sent                                | 10                | kept    |
+| Token missing in the build                                              | service problem: nothing sent                        | 11                | kept    |
+| 2xx **and** the verified success body                                   | success                                              | 7                 | n/a     |
+| 2xx **and** the verified rejection body                                 | not accepted                                         | 9                 | kept    |
+| 2xx with any other body                                                 | uncertain                                            | 8                 | kept    |
+| 400, 422                                                                | couldn't complete (possibly received)                | 9 (variant copy)  | kept    |
+| 401, 403                                                                | service problem: request was sent, possibly received | 11 (variant copy) | kept    |
+| 408, 409, 429, any other status, 5xx, network error (status 0), timeout | uncertain                                            | 8                 | kept    |
 
 - The success and rejection bodies are **expected** to be `true` and `false`. This is not yet verified, and is confirmed in the controlled live check before release. Until then, anything else maps to uncertain, never to success. A body counts only if it parses as the JSON boolean (surrounding whitespace allowed).
 - **Conservative until the contract is verified (Issue 8).** A 400/422 does not prove the details were rejected, and a 401/403 does not prove nothing was processed. No outcome that follows a sent request says "nothing was sent" or "nothing was saved".
@@ -109,13 +127,13 @@ One request at a time: submit and Sign out are disabled while it is in flight. N
 - While a request is in flight, `beforeunload` asks the browser to show its own "Leave site?" prompt. This is **best effort**: browsers may skip it (no earlier interaction, some mobile browsers, a killed tab). The refresh marker below is the real safeguard.
 - sessionStorage key `fap.submission` = `{ uid, status: "in-progress" | "submitted", at: ISO timestamp }`. It holds no flight details.
 
-| Event | Flag |
-|---|---|
-| About to send (after the offline and token checks) | write `in-progress` |
-| success | write `submitted` with the time |
+| Event                                                                 | Flag                                                                                 |
+| --------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| About to send (after the offline and token checks)                    | write `in-progress`                                                                  |
+| success                                                               | write `submitted` with the time                                                      |
 | not accepted, couldn't complete, service problem (401/403), uncertain | keep `in-progress`: the request may have been recorded, so a refresh shows uncertain |
-| offline, token missing | unchanged: nothing was sent |
-| Sign out, or a different `uid` signed in | remove |
+| offline, token missing                                                | unchanged: nothing was sent                                                          |
+| Sign out, or a different `uid` signed in                              | remove                                                                               |
 
 - When the flight page loads:
   - `submitted` → **Already submitted** ("Submitted Tue, Dec 22 at 2:41 PM").
@@ -134,14 +152,17 @@ One request at a time: submit and Sign out are disabled while it is in flight. N
 ## Copy deck
 
 Style rules (GOV.UK Design System and NN/g guidance):
+
 - Error messages start from the field label ("Enter …") and match the error summary word for word.
 - One message per cause. No "please" in errors or warnings; keep it only when asking the guest to wait or contact someone.
 - No codes, no blame ("you entered"), no jargon, and US spelling.
 
 **Checking your sign-in**
+
 - Status: "Checking your sign-in…"
 
 **Sign in**
+
 - Heading: "Welcome! Let us know when you arrive"
 - Lead: "Sign in to share your arrival flight details for your upcoming vacation."
 - "You'll need:" Your airline and flight number · Your arrival date and time · How many people are traveling
@@ -158,6 +179,7 @@ Style rules (GOV.UK Design System and NN/g guidance):
 - Link: "About this site"
 
 **Form**
+
 - Heading: "Your arrival flight"
 - Lead: "Enter the flight that **lands at your vacation destination**. If you have a connection, enter the last flight."
 - Button: "Continue"
@@ -175,14 +197,16 @@ Style rules (GOV.UK Design System and NN/g guidance):
   - Far-future date: "This date is more than a year away. Check the year."
   - Large group: "That's a large group. Check the number of people on this flight."
   - Unusual pattern: "This doesn't look like a typical flight number, like AA1234. Check your booking."
-  - Airline mismatch: "{XX} flight numbers are usually {Airline}, not {entered}. Check that both match your booking. If they do, you can continue."
+  - Airline mismatch (one warning under both fields, full width on desktop): "Check your airline and flight number. {XX} usually belongs to {Airline}. If your booking shows both, you can continue."
 
 **Help panel** (side panel at 1024 px and up; below that, a collapsed section before the first field)
+
 - Title: "Where to find this" (side panel) · "Where to find these details" (collapsed section)
 - Your airline booking confirmation email or app. · The flight number is the airline code and a number, like AA1234. · Use your **last** flight if you have a connection. · On an overnight flight, use the date you **land**. · Arrival time is the **scheduled** arrival time on your booking, in **local time** at the airport where you land.
 - "**Need help?** Contact your vacation representative."
 
 **Review**
+
 - Heading: "Check your details"
 - Lead: "Make sure everything matches your booking. Your details are not sent until you select Confirm and send."
 - Arrival line: "{Weekday}, {Month} {D}, {YYYY}" / "{h:mm AM/PM} local time"
@@ -207,4 +231,5 @@ Tone: short, calm and actionable, for guests who are not technical. No status co
 - Already submitted: "Already submitted" · "Submitted {Ddd, Mon D} at {h:mm AM/PM}" · "There's nothing else you need to do. If something is wrong, contact your vacation representative." · button "Sign out"
 
 **Demo builds** (development and uat only)
+
 - Banner under the header: "Demo mode: nothing you submit is sent."

@@ -3,6 +3,7 @@ import {
   ElementRef,
   Injector,
   afterNextRender,
+  afterRenderEffect,
   computed,
   effect,
   inject,
@@ -10,6 +11,8 @@ import {
   viewChild,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
+import { Combobox, ComboboxPopup, ComboboxWidget } from '@angular/aria/combobox';
+import { Listbox, Option } from '@angular/aria/listbox';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { Title } from '@angular/platform-browser';
@@ -21,13 +24,26 @@ import {
   FieldMessage,
   FlightField,
   LIMITS,
+  airlineMismatch,
   flightErrors,
   flightWarnings,
   formatArrivalDate,
   formatArrivalTime,
   localToday,
 } from './flight-rules';
+import { searchAirlines } from './airlines';
 import { FlightSubmission, readMarker } from './flight-submission';
+
+/**
+ * Room for the airline list between the input and the bottom of what the guest can see (above the
+ * phone keyboard): at most about 5½ rows, at least 3, in which case the page scrolls to show it.
+ */
+function fitBelow(list: HTMLElement, input: HTMLElement): void {
+  const view = window.visualViewport;
+  const visibleBottom = view ? view.offsetTop + view.height : window.innerHeight;
+  const room = visibleBottom - input.getBoundingClientRect().bottom - 16;
+  list.style.maxHeight = `${Math.round(Math.min(264, Math.max(140, room)))}px`;
+}
 
 export const FLIGHT_TITLE = 'Your arrival flight – Flight Arrival Details';
 export const REVIEW_TITLE = 'Check your details – Flight Arrival Details';
@@ -62,6 +78,7 @@ const TITLES: Record<Screen, string> = {
 const NO_STEPS: Screen[] = ['success', 'already', 'no-token', 'refused'];
 
 const HINTS: Partial<Record<FlightField, string>> = {
+  airline: 'airline-hint',
   flightNumber: 'flightNumber-hint',
   arrivalDate: 'arrivalDate-hint',
   arrivalTime: 'arrivalTime-hint',
@@ -71,7 +88,15 @@ const HINTS: Partial<Record<FlightField, string>> = {
 
 @Component({
   selector: 'app-flight-page',
-  imports: [ReactiveFormsModule, NgTemplateOutlet],
+  imports: [
+    ReactiveFormsModule,
+    NgTemplateOutlet,
+    Combobox,
+    ComboboxPopup,
+    ComboboxWidget,
+    Listbox,
+    Option,
+  ],
   templateUrl: './flight-page.html',
   host: { '(window:beforeunload)': 'onBeforeUnload($event)' },
 })
@@ -103,6 +128,12 @@ export class FlightPage {
   protected readonly copyStatus = signal('');
   protected readonly canCopy = typeof navigator.clipboard?.writeText === 'function';
   protected readonly sendingText = SENDING_TEXT;
+  /** Suggestions under the Airline input. The form control stays the only source of the value. */
+  // Opened and closed through the combobox's own model: a two-way binding to a copy can miss a
+  // close that follows an open within one change detection, and leave the list open.
+  private readonly airlineCombobox = viewChild(Combobox);
+  private readonly airlineList = viewChild(Listbox);
+  protected readonly airlineSelected = signal<string[]>([]);
   /**
    * Errors on screen. None until the first Continue. After that, a shown error updates or clears
    * as the guest types, and a field that becomes invalid shows its error when the guest leaves it.
@@ -113,12 +144,18 @@ export class FlightPage {
   protected readonly payload = signal<FlightInfoPayload | null>(null);
 
   private readonly today = localToday();
-  private readonly value = toSignal(
+  protected readonly value = toSignal(
     this.form.valueChanges.pipe(map(() => this.form.getRawValue())),
     { initialValue: this.form.getRawValue() },
   );
   protected readonly warnings = computed(() => flightWarnings(this.value(), this.today));
+  private readonly mismatch = computed(() => airlineMismatch(this.value()));
+  /** Review repeats every warning, the two-field one first (form order). */
+  protected readonly reviewWarnings = computed(() =>
+    [this.mismatch(), ...this.warnings().map((w) => w.message)].filter((m) => m !== null),
+  );
   protected readonly commentsLength = computed(() => this.value().comments.trim().length);
+  protected readonly airlineMatches = computed(() => searchAirlines(this.value().airline));
 
   constructor() {
     this.form.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => this.recheck());
@@ -133,6 +170,30 @@ export class FlightPage {
       this.setScreen('uncertain'); // no details after a refresh: the guest enters them again
     }
 
+    // Nothing to suggest: close, so Enter goes back to submitting the form.
+    effect(() => {
+      const combobox = this.airlineCombobox();
+      if (combobox?.expanded() && !this.airlineMatches().length) combobox.expanded.set(false);
+    });
+
+    // Keep the open list inside the visible part of the screen, which shrinks when the phone
+    // keyboard opens (visualViewport), and refit when that changes.
+    afterRenderEffect((onCleanup) => {
+      const list = this.airlineList()?.element;
+      if (!list) return;
+      const fit = () => fitBelow(list, document.getElementById('airline')!);
+      fit();
+      list.scrollIntoView?.({ block: 'nearest' }); // if less than three rows fit, bring it into view
+      window.visualViewport?.addEventListener('resize', fit);
+      onCleanup(() => window.visualViewport?.removeEventListener('resize', fit));
+    });
+
+    // The highlight moves with the arrow keys but focus stays in the input, so scroll it into view.
+    afterRenderEffect(() => {
+      const id = this.airlineList()?.activeDescendant();
+      if (id) document.getElementById(id)?.scrollIntoView?.({ block: 'nearest' });
+    });
+
     // Signed out (or another user) at any time, including while sending: leave this guest's page.
     effect(() => {
       if (this.auth.uid() !== this.uid)
@@ -142,6 +203,21 @@ export class FlightPage {
 
   private readonly summary = viewChild<ElementRef<HTMLElement>>('summary');
   private readonly heading = viewChild<ElementRef<HTMLElement>>('heading');
+
+  /** Typing in the Airline input (the combobox reports it); free text is kept as typed. */
+  protected onAirlineInput(value: string): void {
+    this.form.controls.airline.setValue(value);
+  }
+
+  /** A suggestion picked with Enter, a click or a tap: fill in the full name and close. */
+  protected commitAirline(): void {
+    const name = this.airlineSelected()[0];
+    if (!name) return; // e.g. a click on the list's scrollbar
+    this.form.controls.airline.setValue(name);
+    this.airlineSelected.set([]);
+    this.airlineCombobox()?.expanded.set(false);
+    document.getElementById('airline')?.focus();
+  }
 
   protected errorFor(field: FlightField): string | null {
     return this.errors().find((e) => e.field === field)?.message ?? null;
@@ -153,9 +229,18 @@ export class FlightPage {
     return this.warnings().find((w) => w.field === field)?.message ?? null;
   }
 
+  /** Airline and flight number together: shown once the guest has left both, never over an error. */
+  protected pairWarning(): string | null {
+    const { airline, flightNumber } = this.form.controls;
+    if (this.errorFor('airline') || this.errorFor('flightNumber')) return null;
+    if (!airline.touched || !flightNumber.touched) return null;
+    return this.mismatch();
+  }
+
   protected describedBy(field: FlightField): string | null {
     const ids = [
       HINTS[field],
+      (field === 'airline' || field === 'flightNumber') && this.pairWarning() && 'match-warning',
       this.errorFor(field) && `${field}-error`,
       this.warningFor(field) && `${field}-warning`,
       field === 'comments' && this.showCounter() && 'comments-counter',
