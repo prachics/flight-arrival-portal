@@ -1,0 +1,177 @@
+# Design: Flight Arrival Details
+
+Status: **final** (approved). Visual reference: [`mockup.html`](mockup.html). Open it in a browser. It shows 13 mobile screens and 3 desktop screens, using sample data only.
+
+This file is the single source for design rules, response handling and guest-facing copy. When the code and this file disagree, fix one of them deliberately.
+
+## Principles
+
+- **Calm and plain.** Guests may be older or non-technical. Use short sentences, say what to do next, and avoid jargon.
+- **Honest outcomes.** Never show success unless it is confirmed. When we don't know, say so.
+- **Prevent mistakes, don't block.** Hard validation covers format only. Plausibility checks are soft warnings.
+- **Minimal data.** Collect only what the API contract needs. Store no flight details in the browser.
+
+## Branding
+
+- Product name: **Flight Arrival Details**. No client name, logo, slogan, imagery or matching layout anywhere in the app (UI text, `<title>`, meta tags, favicon, URL).
+- The green palette is inspired by the client's public website. No fonts, assets or layouts are copied.
+- `<meta name="robots" content="noindex">` on the app.
+- The sign-in screen only has an **"About this site"** link, which opens: *"This is an independent demo built for a software engineering assessment. It uses sample data only."* The full context is in the root README.
+
+## Sign-in decisions
+
+- **Email and password only, with accounts created in advance.** There is no Google sign-in: sign-up is disabled, so new Google users couldn't get in, and enabling sign-up would let anyone with a Google account in.
+- **No self-service password reset.** The reviewer accounts are shared, so one reset would lock out the other reviewers, and their `example.com` addresses can't receive email anyway. The help line points guests to their representative instead.
+- **"Checking your sign-in…"** shows while Firebase restores the session (`authStateReady`), so the sign-in screen never flashes for a guest who is already signed in.
+
+## Tokens
+
+| Token | Value | Use | Contrast |
+|---|---|---|---|
+| `--green-800` | `#1F4D1C` | headings | 9.8:1 on white |
+| `--green-700` | `#2A6226` | primary button, current step, icons | 7.3:1 with white text |
+| `--green-50` | `#EAF4E8` | success hero, done steps | green-700 text 6.5:1 |
+| `--text` | `#1F2937` | body | 13.8:1 on page |
+| `--muted` | `#4B5563` | hints | 7.1:1 on page, 7.6:1 on white |
+| `--border` | `#6B7280` | inputs, step outlines | 4.8:1 (needs 3:1) |
+| `--line` | `#E5E7EB` | decorative dividers only | n/a |
+| `--page` | `#FAF8F4` | page background | n/a |
+| error | `#B42318` / text `#8F1D14` / bg `#FEF3F2` | errors | 6.6:1 / 8.2:1 |
+| warning | `#A15C07` / text `#5C3A00` / bg `#FFF8E6` | soft warnings, uncertain | icon 4.9:1 / text 9.6:1 |
+| info | `#2F55A8` / text `#1E3A8A` / bg `#EEF4FF` | offline | icon 6.4:1 / text 9.4:1 |
+| focus | `#1D4ED8`, 2 px ring with a 3 px white gap | every focusable element | 6.7:1 |
+
+- **Type:** system font stack only, with no web fonts. Body and labels 17 px, hints 15 px, summary values 18 px, headings 25 px, success heading 28 px.
+- **Targets:** inputs 48 px, buttons 52 px, small buttons (Sign out, Show) 44 px.
+- **Icons:** inline SVG line icons from one sprite, `stroke: currentColor`. No emoji.
+- **Motion:** only the submit spinner moves. It stops under `prefers-reduced-motion`.
+
+## Layout rules
+
+- Mobile first. Date and time are **stacked** below 1024 px and side by side at 1024 px and up.
+- Desktop: every screen uses the same card centred at about 640 px. The form alone adds a help panel. Review and outcome screens stay one column, with buttons side by side.
+- Outcome summaries show the four key rows (airline, flight number, arrival, people). Review shows every field, and a blank comment shows as "Not provided".
+- **Progress steps (Flight → Review → Done)** are shown on Form, Errors, Review, Submitting, Uncertain, Not accepted and Offline. They are **hidden** on:
+  - Checking your sign-in, and Sign in, because the journey hasn't started.
+  - Setup problem, because it is a system state, not a step.
+  - Success and Already submitted, so the green check is the first thing seen.
+
+## Accessibility (WCAG 2.2 AA target, not a formal audit)
+
+- Labels and hints are linked with `aria-describedby`.
+- On an invalid submit, the error summary receives focus and links to each field.
+- Outcome headings receive focus. A polite `aria-live` region announces "Sending your details" and the outcome.
+- The password Show control is a real `<button aria-pressed>`.
+- Colour is never the only signal: errors and warnings always carry an icon and text.
+- On a validation error, the browser tab title starts with "Error: ".
+- Manual checks: 320 px width, 200 % zoom, keyboard only, VoiceOver (iOS) and desktop screen reader.
+
+## Form fields
+
+| Field | Hint | Hard rule | Soft warning |
+|---|---|---|---|
+| Airline | "Not listed? Just type the airline name." | required, trimmed, ≤ 100 | none |
+| Flight number | "Shown on your booking, e.g. AA1234" (example in the hint only; the box starts empty) | required; letters, digits, space, hyphen; ≥ 1 digit; ≤ 10. Trim, upper-case, collapse spaces | unusual pattern; prefix maps to a different airline (codeshare allowed) |
+| Arrival date | "The date you land. On an overnight flight, this may be the day after you leave." | required, real date; sent as `YYYY-MM-DD` | in the past; more than 12 months ahead |
+| Arrival time | "Local time at the airport where you land" | required; sent as `HH:mm` | none |
+| Number of people | "Everyone arriving on this flight, including you" (starts empty) | whole number ≥ 1; sent as a number | more than 10 |
+| Comments (optional) | "Anything we should know, like an infant, extra luggage or mobility help. Don't include passport numbers, payment details or medical information." | trimmed, ≤ 1000; key omitted if blank | counter shown from 900 characters ("48 characters left") |
+
+## Submission outcomes
+
+One request at a time: submit and Sign out are disabled while it is in flight. No automatic retries. Timeout is 20 s.
+
+| Condition | State | Screen | Entries |
+|---|---|---|---|
+| `navigator.onLine === false` before sending | offline: nothing sent | 10 | kept |
+| Token missing in the build | setup problem: nothing sent | 11 | kept |
+| 2xx **and** the verified success body | success | 7 | n/a |
+| 2xx **and** the verified rejection body | not accepted | 9 | kept |
+| 2xx with any other body | uncertain | 8 | kept |
+| 400, 422 | not accepted | 9 | kept |
+| 401, 403 | setup problem: request was sent, token refused | 11 (variant copy) | kept |
+| 408, 409, 429, any other status, 5xx, network error (status 0), timeout | uncertain | 8 | kept |
+
+- The success and rejection bodies are **expected** to be `true` and `false`. This is not yet verified, and is confirmed in the controlled live check before release. Until then, anything else maps to uncertain, never to success.
+- Firebase session expiry is handled by the route guard and the auth-state listener before a request is sent. It is never inferred from the API's status code, because the API does not see the Firebase session.
+
+## Refresh and navigation
+
+- While a request is in flight, `beforeunload` asks the browser to show its own "Leave site?" prompt.
+- sessionStorage key `fap.submission` = `{ uid, status: "in-progress" | "submitted", at: ISO timestamp }`. It holds no flight details.
+
+| Event | Flag |
+|---|---|
+| About to send | write `in-progress` |
+| success | write `submitted` with the time |
+| not accepted, setup problem | remove |
+| uncertain | keep `in-progress`, so a refresh shows uncertain again |
+| Sign out, or a different `uid` signed in | remove |
+
+- When the flight page loads:
+  - `submitted` → **Already submitted** ("Submitted Tue, Dec 22 at 2:41 PM").
+  - `in-progress` → **Uncertain**, never the form, so a refresh can't quietly resubmit.
+- Trade-off: flight details are never stored. After a refresh, the uncertain screen has no summary, and Try again opens an empty form.
+
+## Representative contact
+
+- `environment.repContact` (string, default empty).
+- When it is empty, the app shows "contact your vacation representative" with **no** placeholder.
+- When it is set, the details appear under that sentence on Sign-in failed, Uncertain, Setup problem and Already submitted.
+- No phone number or hours are invented.
+
+## Copy deck
+
+Style rules (GOV.UK Design System and NN/g guidance):
+- Error messages start from the field label ("Enter …") and match the error summary word for word.
+- One message per cause. No "please" in errors or warnings; keep it only when asking the guest to wait or contact someone.
+- No codes, no blame ("you entered"), no jargon, and US spelling.
+
+**Checking your sign-in**
+- Status: "Checking your sign-in…"
+
+**Sign in**
+- Heading: "Welcome! Let us know when you arrive"
+- Lead: "Sign in to share your arrival flight details for your upcoming vacation."
+- "You'll need:" Your airline and flight number · Your arrival date and time · How many people are traveling
+- Under the password field: "Forgot your password? Contact your vacation representative."
+- Under the button: "Use the email and password you were given."
+- Wrong email or password: "Email or password is incorrect. Check them and try again."
+- Too many attempts: "Too many attempts. Please wait a few minutes and try again."
+- Link: "About this site"
+
+**Form**
+- Heading: "Your arrival flight"
+- Lead: "Enter the flight that **lands at your vacation destination**. If you have a connection, enter the last flight."
+- Button: "Continue"
+- Error summary title: "There is a problem"
+- Errors:
+  - Airline: "Enter the airline" · "Airline must be 100 characters or fewer"
+  - Flight number: "Enter your flight number" · "Flight number must only include letters, numbers, spaces and hyphens" · "Flight number must include at least one number" · "Flight number must be 10 characters or fewer"
+  - Arrival date: "Enter your arrival date" · "Arrival date must be a real date"
+  - Arrival time: "Enter your arrival time"
+  - Number of people: "Enter the number of people" · "Number of people must be a whole number, like 2" · "Number of people must be 1 or more"
+  - Comments: "Comments must be 1000 characters or fewer"
+- Warnings:
+  - Past date: "This date is in the past. Check your arrival date."
+  - Far-future date: "This date is more than a year away. Check the year."
+  - Large group: "That's a large group. Check the number of people on this flight."
+  - Unusual pattern: "This doesn't look like a typical flight number, like AA1234. Check your booking."
+  - Airline mismatch: "{XX} flight numbers are usually {Airline}, not {entered}. Check that both match your booking. If they do, you can continue."
+
+**Review**
+- Heading: "Check your details"
+- Lead: "Make sure everything matches your booking. Your details are not sent until you select Confirm and send."
+- Arrival line: "{Weekday}, {Month} {D}, {YYYY}" / "{h:mm AM/PM} local time"
+- Blank comments: "Not provided"
+- Buttons: "Confirm and send" · "Edit details"
+- Submitting: "Submitting…" · status "Sending your details. Please keep this page open."
+
+**Outcomes**
+- Success: "You're all set" · "We've received your flight details." · "There's nothing else you need to do." · button "Sign out". (Never mention pickup or transfers.)
+- Uncertain: "We couldn't confirm that your details were received." · "Please contact your vacation representative to check before trying again." · "If you try again, your details may be sent twice." · secondary button "Try again"
+- Not accepted: "Your details were not accepted" · "Check them and try again. Everything you entered has been kept. If they're correct, contact your vacation representative." · button "Edit details"
+- Offline: "You appear to be offline" · "Nothing was sent. Check your internet connection and try again. Everything you entered has been kept." · button "Try again"
+- Setup problem, token missing: "This page isn't set up correctly" · "Nothing was sent. This isn't something you can fix. Please contact your vacation representative."
+- Setup problem, 401/403: "We couldn't submit your details because of a setup problem." · "Please contact your vacation representative."
+- Already submitted: "Already submitted" · "Submitted {Ddd, Mon D} at {h:mm AM/PM}" · "There's nothing else you need to do. If something is wrong, contact your vacation representative."
