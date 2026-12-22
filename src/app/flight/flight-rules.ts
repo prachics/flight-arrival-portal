@@ -100,20 +100,10 @@ export function flightWarnings(v: FlightFormValue, today: string): FieldMessage[
     if (!invalid.has(field)) warnings.push({ field, message });
   };
 
-  const flight = normalizeFlightNumber(v.flightNumber);
-  const usual = airlineForFlightNumber(flight);
-  const entered = findAirline(v.airline);
-  if (!TYPICAL_FLIGHT.test(flight))
+  if (!TYPICAL_FLIGHT.test(normalizeFlightNumber(v.flightNumber)))
     add(
       'flightNumber',
       "This doesn't look like a typical flight number, like AA1234. Check your booking.",
-    );
-  // Only when both are recognised and differ: an unlisted airline or code never warns.
-  else if (usual && entered && usual !== entered)
-    add(
-      'flightNumber',
-      `${usual.code} flight numbers are usually ${usual.name}. Check that both match your booking. ` +
-        'If they do, you can continue, as partner airlines sometimes share flights.',
     );
 
   // ISO dates compare correctly as strings.
@@ -127,6 +117,23 @@ export function flightWarnings(v: FlightFormValue, today: string): FieldMessage[
     add('numOfGuests', "That's a large group. Check the number of people on this flight.");
 
   return warnings;
+}
+
+/**
+ * The one warning about two fields: the flight number's code belongs to a different listed airline.
+ * Only when both are valid and recognised, so an unlisted airline or code never warns. Never blocks:
+ * partner (codeshare) flights legitimately carry another airline's code.
+ */
+export function airlineMismatch(v: FlightFormValue): string | null {
+  const invalid = new Set(flightErrors(v).map((e) => e.field));
+  if (invalid.has('airline') || invalid.has('flightNumber')) return null;
+  const usual = airlineForFlightNumber(normalizeFlightNumber(v.flightNumber));
+  const entered = findAirline(v.airline);
+  if (!usual || !entered || usual === entered) return null;
+  return (
+    `Check your airline and flight number. ${usual.code} usually belongs to ${usual.name}. ` +
+    'If your booking shows both, you can continue.'
+  );
 }
 
 /** The guest's local calendar date as "YYYY-MM-DD". */

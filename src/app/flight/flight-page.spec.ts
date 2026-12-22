@@ -96,6 +96,19 @@ describe('FlightPage', () => {
     expect(guide.textContent).toContain('scheduled arrival time on your booking');
   });
 
+  it('empty date and time controls are marked empty until the form has a value (Safari shows nothing then)', async () => {
+    expect(field('arrivalDate').classList).toContain('empty');
+    expect(field('arrivalTime').classList).toContain('empty');
+    type('arrivalDate', '2099-01-15');
+    type('arrivalTime', '14:30');
+    await settle();
+    expect(field('arrivalDate').classList).not.toContain('empty');
+    expect(field('arrivalTime').classList).not.toContain('empty');
+    type('arrivalDate', '');
+    await settle();
+    expect(field('arrivalDate').classList).toContain('empty');
+  });
+
   it('arrival time hint asks for the scheduled time in destination local time', () => {
     expect(el.querySelector('#arrivalTime-hint')!.textContent!.replace(/\s+/g, ' ').trim()).toBe(
       'The scheduled arrival time on your booking, in local time at the airport where you land',
@@ -147,46 +160,167 @@ describe('FlightPage', () => {
     expect(document.activeElement).toBe(field('airline'));
   });
 
-  it('airline suggestions: a datalist of full names labelled with their codes; free text still works', async () => {
-    const list = el.querySelector<HTMLDataListElement>(
-      `#${field('airline').getAttribute('list')}`,
-    )!;
-    const options = [...list.querySelectorAll('option')];
-    expect(options.length).toBeGreaterThan(40);
-    const american = options.find((o) => o.value === 'American Airlines')!;
-    expect(american.textContent!.trim()).toBe('AA');
-    expect(field('airline').hasAttribute('autocomplete')).toBe(false); // "off" can hide the list
-    expect(el.querySelector('#airline-hint')!.textContent).toContain(
-      'Not listed? Just type the airline name.',
-    );
+  describe('airline suggestions (Angular Aria combobox)', () => {
+    const options = () =>
+      [...el.querySelectorAll('[role=option]')].map((o) =>
+        o.textContent!.replace(/\s+/g, ' ').trim(),
+      );
+    const key = (k: string) => {
+      const event = new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true });
+      field('airline').dispatchEvent(event);
+      return event;
+    };
 
-    fillValid();
-    type('airline', 'Island Hopper Air');
-    type('flightNumber', 'IH12');
-    leave('flightNumber');
-    continueButton().click();
-    await settle();
-    expect(summaryRows()[0]).toEqual(['Airline', 'Island Hopper Air']);
-    expect(el.querySelector('.review-warning')).toBeNull();
+    it('is an ARIA combobox that keeps its label, hint and error wiring', async () => {
+      const input = field('airline');
+      expect(input.getAttribute('role')).toBe('combobox');
+      expect(input.getAttribute('aria-describedby')).toBe('airline-hint');
+      expect(input.getAttribute('aria-expanded')).toBe('false');
+      expect(el.querySelector('label[for=airline]')).not.toBeNull();
+      continueButton().click();
+      await settle();
+      expect(input.getAttribute('aria-describedby')).toBe('airline-hint airline-error');
+      expect(input.getAttribute('aria-invalid')).toBe('true');
+    });
+
+    it('typing a code lists that airline first, with name and code on one row; nothing unrelated', async () => {
+      type('airline', 'aa');
+      await settle();
+      expect(field('airline').getAttribute('aria-expanded')).toBe('true');
+      expect(options()).toEqual(['American Airlines, code AA']);
+      type('airline', 'air');
+      await settle();
+      expect(options()[0]).toBe('Air Canada, code AC');
+      expect(options().some((o) => o.startsWith('American'))).toBe(false); // "Airlines" is not searched
+    });
+
+    it('arrow keys and Enter pick a suggestion without submitting the form', async () => {
+      let submitted = false;
+      el.querySelector('form')!.addEventListener('submit', () => (submitted = true));
+      type('airline', 'del');
+      await settle();
+      key('ArrowDown');
+      await settle();
+      const enter = key('Enter');
+      await settle();
+      expect(enter.defaultPrevented).toBe(true); // the form's Continue does not run
+      expect(field('airline').value).toBe('Delta Air Lines');
+      expect(submitted).toBe(false);
+      expect(heading().textContent).toBe('Your arrival flight');
+      expect(field('airline').getAttribute('aria-expanded')).toBe('false');
+      expect(document.activeElement).toBe(field('airline'));
+    });
+
+    it('a click or tap on a suggestion fills in the full name', async () => {
+      type('airline', 'jet');
+      await settle();
+      (el.querySelector('[role=option]') as HTMLElement).click();
+      await settle();
+      expect(field('airline').value).toBe('JetBlue');
+      expect(field('airline').getAttribute('aria-expanded')).toBe('false');
+    });
+
+    it('Escape closes the list and keeps what was typed', async () => {
+      type('airline', 'uni');
+      await settle();
+      key('Escape');
+      await settle();
+      expect(field('airline').getAttribute('aria-expanded')).toBe('false');
+      expect(field('airline').value).toBe('uni');
+    });
+
+    it('the list fits above the phone keyboard and refits when the visible area changes', async () => {
+      const view = Object.assign(new EventTarget(), { height: 600, offsetTop: 0 });
+      vi.stubGlobal('visualViewport', view);
+      vi.spyOn(field('airline'), 'getBoundingClientRect').mockReturnValue({
+        bottom: 300,
+      } as DOMRect);
+      try {
+        type('airline', 'air');
+        await settle();
+        const list = el.querySelector<HTMLElement>('[role=listbox]')!;
+        expect(list.style.maxHeight).toBe('264px'); // plenty of room: about 5½ rows
+        view.height = 400; // keyboard opens: 400 − 300 − 16 margin
+        view.dispatchEvent(new Event('resize'));
+        expect(list.style.maxHeight).toBe('140px'); // never under 3 rows; the page scrolls instead
+        view.height = 500;
+        view.dispatchEvent(new Event('resize'));
+        expect(list.style.maxHeight).toBe('184px');
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+
+    it('the highlighted suggestion is scrolled into view as the arrow keys move', async () => {
+      const scrolled: Element[] = [];
+      const proto = Element.prototype as Partial<Element>;
+      proto.scrollIntoView = function (this: Element) {
+        scrolled.push(this);
+      };
+      try {
+        type('airline', 'air');
+        await settle();
+        key('ArrowDown');
+        key('ArrowDown');
+        await settle();
+        const active = el.querySelector('[role=option][data-active=true]')!;
+        expect(active.textContent).toContain('Air India'); // third of Canada, France, India…
+        expect(scrolled.at(-1)).toBe(active);
+      } finally {
+        delete proto.scrollIntoView;
+      }
+    });
+
+    it('free text: an unlisted airline shows no list, Enter is not blocked, and review shows it exactly', async () => {
+      fillValid();
+      type('airline', 'Island Hopper Air');
+      type('flightNumber', 'IH12');
+      await settle();
+      expect(options()).toEqual([]);
+      expect(key('Enter').defaultPrevented).toBe(false); // Enter can still submit the form
+      continueButton().click();
+      await settle();
+      expect(summaryRows()[0]).toEqual(['Airline', 'Island Hopper Air']);
+    });
+
+    it('one source of truth: Edit details puts the form value back in the input', async () => {
+      fillValid();
+      continueButton().click();
+      await settle();
+      button('Edit details').click();
+      await settle();
+      expect(field('airline').value).toBe('  American Airlines ');
+    });
   });
 
-  it('airline mismatch: warns after leaving the flight number, never blocks, and repeats on review', async () => {
+  it('airline mismatch: one warning under both fields once both are left, never blocks, repeats on review', async () => {
     fillValid();
     type('airline', 'delta airlines');
     leave('flightNumber');
     await settle();
-    expect(el.querySelector('#flightNumber-warning')!.textContent).toContain(
-      'AA flight numbers are usually American Airlines.',
-    );
+    expect(el.querySelector('#match-warning')).toBeNull(); // the airline has not been left yet
+
+    leave('airline');
+    await settle();
+    const warning = el.querySelector('#match-warning')!;
+    expect(warning.textContent).toContain('AA usually belongs to American Airlines.');
+    expect(warning.closest('.field')).toBeNull(); // below the pair, not inside one field
+    expect(el.querySelector('#flightNumber-warning')).toBeNull();
+    expect(field('airline').getAttribute('aria-describedby')).toBe('airline-hint match-warning');
     expect(field('flightNumber').getAttribute('aria-describedby')).toBe(
-      'flightNumber-hint flightNumber-warning',
+      'flightNumber-hint match-warning',
     );
+
+    type('airline', 'American');
+    await settle();
+    expect(el.querySelector('#match-warning')).toBeNull(); // recovers as soon as they match
+    type('airline', 'Delta');
 
     continueButton().click();
     await settle();
     expect(heading().textContent).toBe('Check your details');
     expect(el.querySelector('.review-warning')!.textContent).toContain(
-      'partner airlines sometimes share flights',
+      'If your booking shows both, you can continue.',
     );
   });
 

@@ -4,6 +4,7 @@ import {
   airlineForFlightNumber,
   airlineKey,
   findAirline,
+  searchAirlines,
 } from './airlines';
 
 describe('airline list', () => {
@@ -73,5 +74,54 @@ describe('airlineForFlightNumber (normalized input)', () => {
   it('three-letter designators, unknown codes and odd formats give no airline', () => {
     for (const flight of ['AAL123', 'DAL 45', 'ZZ123', '1234', 'AA', 'AA12345'])
       expect(airlineForFlightNumber(flight), flight).toBeUndefined();
+  });
+});
+
+describe('searchAirlines', () => {
+  const names = (q: string) => searchAirlines(q).map((a) => a.name);
+
+  it('an exact code comes first and alone when nothing else starts with it', () => {
+    expect(names('AA')).toEqual(['American Airlines']);
+    expect(names('b6')).toEqual(['JetBlue']);
+    expect(names('dl')).toEqual(['Delta Air Lines']);
+  });
+
+  it('then names and aliases that start with the text, ignoring case, accents and spaces', () => {
+    expect(names('del')).toEqual(['Delta Air Lines']);
+    expect(names('aeromex')).toEqual(['Aeroméxico']);
+    expect(names('AIR CA')).toEqual(['Air Canada']);
+    expect(names('jal')).toEqual(['Japan Airlines']);
+    expect(names('air')).toEqual([
+      'Air Canada',
+      'Air France',
+      'Air India',
+      'Air New Zealand',
+      'Air Transat',
+    ]);
+  });
+
+  it('then a later word that starts with the text, but never a generic word like "airlines"', () => {
+    expect(names('zealand')).toEqual(['Air New Zealand']);
+    expect(names('new z')).toEqual(['Air New Zealand']);
+    expect(names('atlantic')).toEqual(['Virgin Atlantic']);
+    expect(names('airlines')).toEqual([]);
+    expect(names('lines')).toEqual([]);
+  });
+
+  it('an exact code ranks above name matches', () => {
+    const results = names('ai');
+    expect(results[0]).toBe('Air India');
+    expect(results.slice(1)).toEqual([
+      'Air Canada',
+      'Air France',
+      'Air New Zealand',
+      'Air Transat',
+    ]);
+  });
+
+  it('nothing for empty or unknown text', () => {
+    expect(names('')).toEqual([]);
+    expect(names('   ')).toEqual([]);
+    expect(names('Island Hopper')).toEqual([]);
   });
 });

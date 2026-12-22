@@ -1,5 +1,6 @@
 // Airline suggestions and the flight-number prefix check. Suggestions only: any airline name is accepted.
-// Provenance and review date: docs/design/README.md, "Airline list".
+// Every code checked against IATA's public code search on 2026-12-22; sources and flagged codes:
+// docs/design/README.md, "Airline list".
 
 export interface Airline {
   /** Two-character IATA designator, as printed at the start of a flight number. */
@@ -19,7 +20,6 @@ export const AIRLINES: readonly Airline[] = [
   { code: 'B6', name: 'JetBlue', aliases: ['Jet Blue'] },
   { code: 'AS', name: 'Alaska Airlines' },
   { code: 'HA', name: 'Hawaiian Airlines' },
-  { code: 'NK', name: 'Spirit Airlines' },
   { code: 'F9', name: 'Frontier Airlines' },
   { code: 'G4', name: 'Allegiant Air' },
   { code: 'SY', name: 'Sun Country Airlines' },
@@ -104,4 +104,46 @@ const IATA_FLIGHT = /^([A-Z]{2}|[A-Z]\d|\d[A-Z])[ -]?\d{1,4}[A-Z]?$/;
 export function airlineForFlightNumber(flightNumber: string): Airline | undefined {
   const code = IATA_FLIGHT.exec(flightNumber)?.[1];
   return code ? BY_CODE.get(code) : undefined;
+}
+
+const GENERIC = new Set(['air', 'airline', 'airlines', 'airways', 'lines']);
+const fold = (s: string) =>
+  s
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+const compact = (s: string) => fold(s).replace(/[^a-z0-9]/g, '');
+const SEARCH = AIRLINE_SUGGESTIONS.map((airline) => {
+  const names = [airline.name, ...(airline.aliases ?? [])];
+  // "Air New Zealand" can be found from "air n", "new z" or "zealand"; never from a generic word
+  // like "airlines", which would match half the list.
+  const later = names.flatMap((name) => {
+    const words = fold(name)
+      .split(/[^a-z0-9]+/)
+      .filter(Boolean);
+    return words.slice(1).flatMap((w, i) => (GENERIC.has(w) ? [] : [words.slice(i + 1).join('')]));
+  });
+  return { airline, code: airline.code.toLowerCase(), starts: names.map(compact), later };
+});
+
+/**
+ * Suggestions for what the guest has typed, best first: the exact two-character code, then names
+ * (or aliases) that start with it, then names with a later word that starts with it. Alphabetical
+ * within each group. Nothing for an empty query.
+ */
+export function searchAirlines(query: string): Airline[] {
+  const q = compact(query);
+  if (!q) return [];
+  const rank = (e: (typeof SEARCH)[number]) =>
+    e.code === q
+      ? 0
+      : e.starts.some((s) => s.startsWith(q))
+        ? 1
+        : e.later.some((s) => s.startsWith(q))
+          ? 2
+          : 3;
+  return SEARCH.map((e) => ({ airline: e.airline, rank: rank(e) }))
+    .filter((m) => m.rank < 3)
+    .sort((a, b) => a.rank - b.rank) // stable: keeps alphabetical order within a rank
+    .map((m) => m.airline);
 }
