@@ -22,6 +22,23 @@
 | Repeated clicks send one sign-in request; the button is disabled while signing in                             | `sign-in.spec.ts`                                          |
 | Validation messages, error summary focus, `Error:` title prefix, Show password                                | `sign-in.spec.ts`                                          |
 
+### Flight form (Issue 4)
+
+| Behavior                                                                                                                                                                                                                                  | Test                     |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
+| Every hard rule and its exact message, with boundaries (100/101, 10/11, 1000/1001 characters; Feb 29 in leap and non-leap years; 0 and 1)                                                                                                 | `flight-rules.spec.ts`   |
+| Flight numbers: alphanumeric designators (U2, 3U, B6), three-letter codes, leading zeros, spaces and hyphens are valid; normalization                                                                                                     | `flight-rules.spec.ts`   |
+| Number of people: decimals, signs, exponents, hex, separators, full-width digits and unsafe integers (2^53) are rejected                                                                                                                  | `flight-rules.spec.ts`   |
+| Warnings (past date, more than 12 months ahead, more than 10 people, unusual flight number) with boundaries; never shown over an error                                                                                                    | `flight-rules.spec.ts`   |
+| Payload: exactly five keys without comments, six with; `numOfGuests` is a number; blank comments omitted; no `Date` objects                                                                                                               | `flight-payload.spec.ts` |
+| Dates do not shift: payload, review date and "today" checked in UTC, America/New_York (UTC-5) and Pacific/Kiritimati (UTC+14)                                                                                                             | `flight-payload.spec.ts` |
+| Empty Continue: error summary in field order, focused, `Error:` title; links focus the field; hints and errors linked by `aria-describedby`                                                                                               | `flight-page.spec.ts`    |
+| No validation before the first Continue; afterwards errors clear or update as the guest corrects them, new errors wait until the field is left, a fixed field shows its warning, and the summary and `Error:` title go when all are fixed |
+| Warnings appear after leaving the field, do not block Continue and are repeated on review                                                                                                                                                 | `flight-page.spec.ts`    |
+| Review shows the normalized values that will be sent, with the weekday and "Not provided"; its heading takes focus                                                                                                                        | `flight-page.spec.ts`    |
+| Edit details keeps every entry exactly as typed and focuses the form heading; invalid values never reach review                                                                                                                           | `flight-page.spec.ts`    |
+| Comments counter from 900 characters, including "too many"                                                                                                                                                                                | `flight-page.spec.ts`    |
+
 Unit tests cannot prove real browser storage behavior or Firebase project settings. Those are covered by the manual checks below.
 
 ## Manual acceptance: sign-in (UAT preview)
@@ -75,3 +92,15 @@ Long-term caching of hashed JS and CSS files is not checked yet (Issue 7).
 ### Retest after API key restrictions (Issue 7)
 
 Repeat A1, A2, A4 and A9 on every environment that uses the key: localhost, the UAT preview and production. After the restriction, A9(b) from the command line is expected to be refused for the referrer as well.
+
+## Manual acceptance: flight form (Issue 4)
+
+Run on the UAT preview after signing in. A row is marked passed only after it has actually been performed.
+
+| #   | Check                 | Steps                                                                                         | Expected                                                                                             | Result  |
+| --- | --------------------- | --------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | ------- |
+| B1  | Keyboard only         | Tab through the form, Continue empty, follow a summary link, complete it, Edit details        | Visible focus everywhere; summary then field focus; review heading, then form heading after Edit     | not run |
+| B2  | 320 px and 200 % zoom | Narrow window to 320 px; then desktop at 200 % zoom                                           | No horizontal scrolling; nothing cut off; help panel below the form                                  | not run |
+| B3  | iOS Safari pickers    | Use the date and time pickers; also leave the date half filled if the picker allows it        | Values appear on review unchanged; record what a half-filled date shows                              | not run |
+| B4  | Screen reader         | VoiceOver (iOS) and a desktop screen reader: field hints, an error, a warning, review heading | Hint, error and warning are read with the field; "Check your details" is announced                   | not run |
+| B5  | Desktop layout        | Window at 1024 px and wider                                                                   | Paired fields side by side with inputs aligned; help panel on the right; review buttons side by side | not run |

@@ -12,6 +12,9 @@
   --error: #b42318;
   --error-text: #8f1d14;
   --error-bg: #fef3f2;
+  --warn: #a15c07;
+  --warn-text: #5c3a00;
+  --warn-bg: #fff8e6;
   --focus: #1d4ed8;
   --radius: 10px;
   --font: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
@@ -314,11 +317,245 @@ label {
   margin: 4px auto 0;
 }
 
+/* ---- flight form and review ---- */
+h1[tabindex='-1']:focus {
+  outline: none; /* focused by script so it is announced; not an interactive control */
+}
+.steps {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin: 0 0 20px;
+  padding: 0;
+  list-style: none;
+}
+.steps li {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  font-size: 15px;
+  color: var(--muted);
+}
+.steps li:not(:first-child)::before {
+  content: '';
+  position: absolute;
+  top: 15px;
+  right: 50%;
+  width: 100%;
+  height: 2px;
+  background: #c9cdd3;
+}
+.steps li.done::before,
+.steps li.cur::before {
+  background: var(--green-700);
+}
+.steps .dot {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  font-size: 15px;
+  font-weight: 700;
+  background: #fff;
+  border: 2px solid var(--border);
+  border-radius: 50%;
+}
+.steps .done .dot {
+  color: var(--green-700);
+  background: var(--green-50);
+  border-color: var(--green-700);
+}
+.steps .done .dot svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 3;
+}
+.steps .cur {
+  font-weight: 700;
+  color: var(--text);
+}
+.steps .cur .dot {
+  color: #fff;
+  background: var(--green-700);
+  border-color: var(--green-700);
+}
+.hint {
+  margin: 0 0 8px;
+  font-size: 15px;
+  color: var(--muted);
+}
+.opt {
+  font-weight: 400;
+  color: var(--muted);
+}
+textarea.input {
+  display: block;
+  min-height: 96px;
+  resize: vertical;
+}
+.input.narrow {
+  max-width: 160px;
+}
+.wmsg {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 10px 12px;
+  font-size: 15px;
+  color: var(--warn-text);
+  background: var(--warn-bg);
+  border-left: 4px solid var(--warn);
+  border-radius: 6px;
+}
+.wmsg svg {
+  color: var(--warn);
+}
+.review-warning {
+  margin: -4px 0 20px;
+}
+.counter {
+  margin: 6px 0 0;
+  font-size: 15px;
+  font-weight: 600;
+  text-align: right;
+  color: var(--warn-text);
+}
+.btn.secondary {
+  color: var(--green-700);
+  background: #fff;
+}
+.actions {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.sum {
+  margin: 0 0 20px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.sum > div {
+  position: relative;
+  padding: 12px 14px 12px 46px;
+  border-top: 1px solid var(--line);
+}
+.sum > div:first-child {
+  border-top: 0;
+}
+.sum dt {
+  font-size: 15px;
+  color: var(--muted);
+}
+.sum dt svg {
+  position: absolute;
+  top: 15px;
+  left: 14px;
+  color: var(--green-700);
+}
+.sum dd {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.sum dd.plain {
+  font-size: 17px;
+  font-weight: 400;
+  white-space: pre-line;
+}
+.sum .sub {
+  display: block;
+  font-size: 16px;
+  font-weight: 400;
+}
+.aside {
+  margin-top: 16px;
+  padding: 20px;
+  font-size: 16px;
+  background: var(--surface);
+  border-radius: var(--radius);
+}
+.aside h2 {
+  margin: 0 0 10px;
+  font-size: 17px;
+  color: var(--green-800);
+}
+.aside ul {
+  margin: 0 0 16px;
+  padding-left: 20px;
+}
+.aside li {
+  margin-bottom: 8px;
+}
+.aside p {
+  margin: 0;
+}
+
 @media (min-width: 1024px) {
   main {
     padding-top: 32px;
   }
+  main:has(.with-aside) {
+    max-width: 1040px;
+  }
   .card {
     padding: 32px;
+  }
+  .with-aside {
+    display: grid;
+    grid-template-columns: 1fr 320px;
+    gap: 28px;
+    align-items: start;
+  }
+  .aside {
+    margin-top: 0;
+  }
+  /* Side-by-side fields share rows (label, hint, input, message) so the inputs line up. */
+  .row2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: repeat(4, auto);
+    column-gap: 16px;
+    margin-bottom: 22px;
+  }
+  .row2 > .field {
+    display: grid;
+    grid-row: span 4;
+    grid-template-rows: subgrid;
+    align-content: start;
+    margin-bottom: 0;
+  }
+  .row2 label {
+    grid-row: 1;
+  }
+  .row2 .hint {
+    grid-row: 2;
+  }
+  .row2 .input {
+    grid-row: 3;
+  }
+  .row2 .err,
+  .row2 .wmsg {
+    grid-row: 4;
+    align-self: start;
+  }
+  .steps {
+    max-width: 420px;
+  }
+  .btn.continue {
+    width: 260px;
+  }
+  .actions {
+    flex-direction: row;
+  }
+  .actions .btn {
+    width: auto;
+    padding: 12px 28px;
   }
 }

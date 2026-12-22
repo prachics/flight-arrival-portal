@@ -70,12 +70,18 @@ This file is the single source for design rules, response handling and guest-fac
 
 | Field | Hint | Hard rule | Soft warning |
 |---|---|---|---|
-| Airline | "Not listed? Just type the airline name." | required, trimmed, ≤ 100 | none |
-| Flight number | "Shown on your booking, e.g. AA1234" (example in the hint only; the box starts empty) | required; letters, digits, space, hyphen; ≥ 1 digit; ≤ 10. Trim, upper-case, collapse spaces | unusual pattern; prefix maps to a different airline (codeshare allowed) |
+| Airline | "Not listed? Just type the airline name." (added with the suggestion list, Issue 6) | required, trimmed, ≤ 100 | none |
+| Flight number | "Shown on your booking, e.g. AA1234" (example in the hint only; the box starts empty) | required; letters, digits, space, hyphen; ≥ 1 digit; ≤ 10. Trim, upper-case, collapse spaces | unusual pattern; prefix maps to a different airline, codeshare allowed (Issue 6, with the airline list) |
 | Arrival date | "The date you land. On an overnight flight, this may be the day after you leave." | required, real date; sent as `YYYY-MM-DD` | in the past; more than 12 months ahead |
 | Arrival time | "Local time at the airport where you land" | required; sent as `HH:mm` | none |
 | Number of people | "Everyone arriving on this flight, including you" (starts empty) | whole number ≥ 1; sent as a number | more than 10 |
 | Comments (optional) | "Anything we should know, like an infant, extra luggage or mobility help. Don't include passport numbers, payment details or medical information." | trimmed, ≤ 1000; key omitted if blank | counter shown from 900 characters ("48 characters left") |
+
+- **Assessment assumptions.** The length limits (airline 100, flight number 10, comments 1000) are technical limits chosen for this assessment to keep requests a sensible size. They are not confirmed business rules. A flight number is normally 3 to 7 characters, so 10 leaves room for spaces and hyphens. Adjust them if the business confirms other limits.
+- **Flight number pattern.** The "typical" check allows two-character designators that mix letters and digits (U2, 3U, B6), three-letter codes (AAL), an optional space or hyphen, 1 to 4 digits with leading zeros, and an optional suffix letter. Anything else is a warning, never an error.
+- **Number of people.** Only ASCII digits are accepted, with no sign, decimal point, exponent or separators, and the value must be a safe integer (`Number.isSafeInteger`). There is no upper limit; more than 10 is a warning.
+- **Dates.** "Past" and "more than a year away" compare against today in the guest's own time zone. The destination time zone is unknown, so both are warnings only.
+- **When errors show.** Nothing is validated before the first Continue. After it, an error updates or clears as soon as the guest corrects the field, and the error summary keeps only the remaining errors. A field that becomes invalid shows its error when the guest leaves it, never mid-typing. Warnings appear once the guest leaves the field (and as soon as an error is fixed), and are repeated on the review screen.
 
 ## Submission outcomes
 
@@ -164,6 +170,11 @@ Style rules (GOV.UK Design System and NN/g guidance):
   - Large group: "That's a large group. Check the number of people on this flight."
   - Unusual pattern: "This doesn't look like a typical flight number, like AA1234. Check your booking."
   - Airline mismatch: "{XX} flight numbers are usually {Airline}, not {entered}. Check that both match your booking. If they do, you can continue."
+
+**Help panel** (beside the form on desktop, below it on mobile)
+- Title: "Where to find this"
+- Your airline booking confirmation email or app. · The flight number is the airline code and a number, like AA1234. · Use your **last** flight if you have a connection. · On an overnight flight, use the date you **land**. · Arrival time is the **local time** at the airport where you land.
+- "**Need help?** Contact your vacation representative."
 
 **Review**
 - Heading: "Check your details"
