@@ -33,23 +33,25 @@ Sign-in uses the project's live Firebase Authentication service, including when 
 
 ## Scripts
 
-| Command              | Purpose                                                |
-| -------------------- | ------------------------------------------------------ |
-| `npm start`          | Development server, `development` configuration        |
-| `npm run start:uat`  | Development server, `uat` configuration                |
-| `npm test`           | Unit tests (Vitest), watch mode                        |
-| `npm run test:ci`    | Unit tests, single run as in CI                        |
-| `npm run lint`       | ESLint, including Angular template accessibility rules |
-| `npm run build:uat`  | Optimized build for preview deployments                |
-| `npm run build:prod` | Production build; needs the local token file below     |
+| Command              | Purpose                                                                                              |
+| -------------------- | ---------------------------------------------------------------------------------------------------- |
+| `npm start`          | Development server, `development` configuration                                                      |
+| `npm run start:uat`  | Development server, `uat` configuration                                                              |
+| `npm test`           | Unit tests (Vitest), watch mode                                                                      |
+| `npm run test:ci`    | Unit tests, single run as in CI                                                                      |
+| `npm run lint`       | ESLint, including Angular template accessibility rules                                               |
+| `npm run e2e`        | Browser tests (Playwright, Firebase Auth Emulator); run `npx playwright install chromium` once first |
+| `npm run build:uat`  | Optimized build for preview deployments                                                              |
+| `npm run build:prod` | Production build; needs the local token file below                                                   |
 
 ## Build configurations
 
-| Configuration | Used for            | Submissions (by design)            | Token                                 |
-| ------------- | ------------------- | ---------------------------------- | ------------------------------------- |
-| `development` | local development   | mocked, with a visible demo banner | not needed                            |
-| `uat`         | preview deployments | mocked, with a visible demo banner | not needed                            |
-| `production`  | the live site only  | sent to the assessment API         | `src/environments/challenge.local.ts` |
+| Configuration | Used for            | Submissions (by design)                                        | Token                                 |
+| ------------- | ------------------- | -------------------------------------------------------------- | ------------------------------------- |
+| `development` | local development   | mocked, with a visible demo banner                             | not needed                            |
+| `uat`         | preview deployments | mocked, with a visible demo banner                             | not needed                            |
+| `production`  | the live site only  | sent to the assessment API                                     | `src/environments/challenge.local.ts` |
+| `e2e`         | browser tests only  | answered by the tests; sign-in against the local Auth Emulator | placeholder                           |
 
 ## Trying the outcomes in mock mode
 
@@ -75,7 +77,7 @@ Without that file the production build fails on purpose.
 
 ## Continuous integration
 
-Each pull request and each push to `main` runs lint, unit tests, the `uat` build and a production build with the empty example token ([`ci.yml`](.github/workflows/ci.yml)). CI has read-only repository access, uses no secrets and does not deploy.
+Each pull request and each push to `main` runs lint, unit tests, the `uat` build, a production build with the empty example token and the browser tests ([`ci.yml`](.github/workflows/ci.yml)). CI has read-only repository access, uses no secrets and does not deploy.
 
 Dependency versions are locked in `package-lock.json`. Audit results are in [docs/security.md](docs/security.md).
 

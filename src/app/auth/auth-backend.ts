@@ -7,6 +7,7 @@ import {
   signInWithEmailAndPassword,
   signOut,
 } from 'firebase/auth';
+import { connectEmulator } from './auth-emulator';
 import { firebaseConfig } from './firebase-config';
 
 /** The few Firebase Auth operations the app uses, behind a seam so tests can use a fake. */
@@ -26,6 +27,7 @@ export const authOptions = { persistence: browserSessionPersistence };
 
 function createFirebaseAuthBackend(): AuthBackend {
   const auth = initializeAuth(initializeApp(firebaseConfig), authOptions);
+  connectEmulator(auth);
   return {
     authStateReady: () => auth.authStateReady(),
     currentUid: () => auth.currentUser?.uid ?? null,

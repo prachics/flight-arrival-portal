@@ -20,6 +20,24 @@ The development and uat builds (local runs and preview deployments) never send a
 - The mock interceptor answers every request whose URL contains `flightInfoChallenge`, including the real endpoint URL, and never forwards it.
 - CI checks that the production bundle contains the real endpoint and none of the mock code or demo banner.
 
+## Browser tests cannot reach the assessment API or Firebase
+
+The `e2e` build exists only for the browser tests. Three files replace their real versions in that build alone (angular.json `fileReplacements`): the environment (a same-origin placeholder URL and a placeholder token), the Firebase config (a `demo-` project) and the emulator hook (connects to the local Auth Emulator). The development, uat and production builds use the real files; CI fails if the production bundle contains any e2e value. During the tests, Playwright blocks every request that is not to the app or the emulator.
+
+## Security headers and Content Security Policy
+
+Firebase Hosting sends these on every response (`firebase.json`), checked on the UAT preview on 2026-12-22: `X-Frame-Options: DENY` and CSP `frame-ancestors 'none'` (no framing, against clickjacking), `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, a `Permissions-Policy` turning off camera, microphone and location, `X-Robots-Tag: noindex`, and HSTS (added by Firebase Hosting).
+
+**Caching**, checked on the same preview: `index.html` (and every other path) is sent with `Cache-Control: no-cache`, so the browser revalidates it on every visit and a new deploy reaches guests on their next load. The hashed JavaScript and CSS files are sent with `public, max-age=31536000, immutable`. That is safe because the build gives each file a new name whenever its content changes (`outputHashing: all`), and the fresh `index.html` points to the new names. The HTML holds no guest data, so `no-cache` (revalidate) is enough and `no-store` is not needed. One limit, from the configuration (not tested): the catch-all rewrite to `index.html` means a request for a `.js` file that no longer exists is answered with the HTML page under the long-cache rule. Only a tab left open across a deploy could ask for one, the app is a single script with no lazy chunks, and a reload fixes it.
+
+**The CSP controls framing only.** A full policy (`script-src 'self'` and a `connect-src` allowlist) was reviewed and not added:
+
+- The production `index.html` has an inline script and style block that Angular adds to load the stylesheet without blocking the first paint. `script-src 'self'` would block that script and leave the page partly unstyled. It would need a hash that changes with Angular updates, or turning off that build optimization.
+- `connect-src` would have to list Firebase Authentication (`identitytoolkit.googleapis.com`, `securetoken.googleapis.com`) and the assessment API, and be updated if Firebase features such as reCAPTCHA are turned on.
+- What it would protect against is limited here: the app loads no third-party scripts, Angular escapes all displayed values, and the code uses no `innerHTML` or sanitizer bypass.
+
+A full CSP is a production improvement. It should be added with the hash or nonce support Angular provides and checked on a preview before release.
+
 ## Duplicate submissions
 
 The application only reduces accidental duplicates in one browser tab: one request at a time, no automatic retries, disabled buttons while sending, a best-effort "Leave site?" prompt, and a per-tab marker so a refresh shows the earlier result instead of the form. The marker needs session storage: if the browser blocks it or it is full, a refresh shows the form again with no duplicate warning, so the guest copy never promises that a refresh is safe. This is **not server-side idempotency**. A new tab, another device, or signing out and back in can send the same details again, and an uncertain outcome may already have been recorded. Real deduplication needs the API to accept an idempotency key or detect repeats; the assessment API does not document one, so none is sent.
@@ -45,7 +63,7 @@ The application only reduces accidental duplicates in one browser tab: one reque
 | Packages shipped to the browser (`npm audit --omit=dev`) | 0 vulnerabilities      |
 | Development tools                                        | 13 moderate advisories |
 
-Adding `@angular/aria` and `@angular/cdk` (2026-12-22) changed neither result.
+Adding `@angular/aria` and `@angular/cdk`, and the development-only `@playwright/test` 1.66.1 (2026-12-22), changed neither result.
 
 The development advisories come from two transitive packages:
 
