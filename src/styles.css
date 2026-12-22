@@ -762,10 +762,8 @@ textarea.input {
   left: 0;
   right: 0;
   z-index: 10;
-  max-height: min(
-    264px,
-    45vh
-  ); /* about 5½ rows, so a cut-off row shows it scrolls; refitted above the phone keyboard by the page */
+  /* About 5½ rows, so a cut-off row shows it scrolls; the page refits it above a phone keyboard. */
+  max-height: min(264px, 45vh);
   overflow-y: auto;
   overflow-x: hidden;
   overscroll-behavior: contain;

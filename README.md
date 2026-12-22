@@ -12,8 +12,8 @@ Built by Prachi Saibewar as a coding assessment for Monster Reservations Group. 
 
 In development.
 
-- **Done:** project setup, build configurations, continuous integration, [UX design](docs/design/README.md), sign-in and the protected route, the flight details form, and submission with honest outcome screens (tested against a mock API).
-- **In progress:** airline suggestions with a check that the flight number matches the airline, and the accessibility pass.
+- **Done:** project setup, build configurations, continuous integration, [UX design](docs/design/README.md), sign-in and the protected route, the flight details form, and submission with honest outcome screens (tested against a mock API), airline suggestions with a check that the flight number matches the airline, and a keyboard, screen reader and zoom accessibility pass.
+- **Next:** end-to-end tests and security hardening, one approved live submission, final documentation and release.
 
 The live URL and reviewer instructions will be added at release.
 

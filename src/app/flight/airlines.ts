@@ -67,8 +67,17 @@ export const AIRLINES: readonly Airline[] = [
   { code: 'NZ', name: 'Air New Zealand' },
 ];
 
-/** Suggestions in alphabetical order, as the datalist shows them. */
+/** The airlines in alphabetical order, the order suggestions keep within each group. */
 export const AIRLINE_SUGGESTIONS = [...AIRLINES].sort((a, b) => a.name.localeCompare(b.name));
+
+/** Lower case without accents ("Aeroméxico" → "aeromexico"). */
+const fold = (s: string) =>
+  s
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+/** Folded, letters and digits only ("Air  Canada" → "aircanada"). */
+const compact = (s: string) => fold(s).replace(/[^a-z0-9]/g, '');
 
 /**
  * Folds the ways guests type one airline into one key: case, accents, spaces, hyphens and other
@@ -76,12 +85,7 @@ export const AIRLINE_SUGGESTIONS = [...AIRLINES].sort((a, b) => a.name.localeCom
  * "delta air lines" and "Delta" all become "delta").
  */
 export function airlineKey(value: string): string {
-  const folded = value
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]/g, '');
-  return folded.replace(/(?<=.)(airlines?|airways|air)$/, '');
+  return compact(value).replace(/(?<=.)(airlines?|airways|air)$/, '');
 }
 
 const BY_KEY = new Map<string, Airline>();
@@ -107,12 +111,6 @@ export function airlineForFlightNumber(flightNumber: string): Airline | undefine
 }
 
 const GENERIC = new Set(['air', 'airline', 'airlines', 'airways', 'lines']);
-const fold = (s: string) =>
-  s
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase();
-const compact = (s: string) => fold(s).replace(/[^a-z0-9]/g, '');
 const SEARCH = AIRLINE_SUGGESTIONS.map((airline) => {
   const names = [airline.name, ...(airline.aliases ?? [])];
   // "Air New Zealand" can be found from "air n", "new z" or "zealand"; never from a generic word
