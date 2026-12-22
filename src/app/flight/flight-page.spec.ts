@@ -60,6 +60,35 @@ describe('FlightPage', () => {
     expect(el.querySelector('aside')!.textContent).toContain('Where to find this');
   });
 
+  it('narrow screens get the booking guide as a collapsed section before the first field', () => {
+    const guide = el.querySelector<HTMLDetailsElement>('details.guide')!;
+    expect(guide.open).toBe(false);
+    expect(guide.querySelector('summary')!.textContent).toContain('Where to find these details');
+    expect(
+      guide.compareDocumentPosition(field('airline')) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    // same content as the wide-screen side panel
+    expect(guide.querySelector('ul')!.textContent).toBe(el.querySelector('aside ul')!.textContent);
+    expect(guide.textContent).toContain('scheduled arrival time on your booking');
+  });
+
+  it('arrival time hint asks for the scheduled time in destination local time', () => {
+    expect(el.querySelector('#arrivalTime-hint')!.textContent!.replace(/\s+/g, ' ').trim()).toBe(
+      'The scheduled arrival time on your booking, in local time at the airport where you land',
+    );
+  });
+
+  it('past dates stay selectable: no min or max on the date input, and a past date only warns', async () => {
+    expect(field('arrivalDate').hasAttribute('min')).toBe(false);
+    expect(field('arrivalDate').hasAttribute('max')).toBe(false);
+    fillValid();
+    type('arrivalDate', '2000-01-01');
+    continueButton().click();
+    await settle();
+    expect(heading().textContent).toBe('Check your details');
+    expect(el.querySelector('.review-warning')!.textContent).toContain('in the past');
+  });
+
   it('empty Continue: lists every error in order, focuses the summary, prefixes the title, stays on the form', async () => {
     continueButton().click();
     await settle();
@@ -260,5 +289,9 @@ describe('FlightPage', () => {
     type('comments', 'a'.repeat(1001));
     await settle();
     expect(el.querySelector('#comments-counter')!.textContent).toBe('1 character too many');
+
+    type('comments', 'a'.repeat(3000));
+    await settle();
+    expect(el.querySelector('#comments-counter')!.textContent).toBe('2,000 characters too many');
   });
 });

@@ -8,6 +8,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { Title } from '@angular/platform-browser';
@@ -37,7 +38,7 @@ const HINTS: Partial<Record<FlightField, string>> = {
 
 @Component({
   selector: 'app-flight-page',
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, NgTemplateOutlet],
   templateUrl: './flight-page.html',
 })
 export class FlightPage {
@@ -105,7 +106,8 @@ export class FlightPage {
   protected counterText(): string {
     const left = LIMITS.comments - this.commentsLength();
     const n = Math.abs(left);
-    return `${n} ${n === 1 ? 'character' : 'characters'} ${left >= 0 ? 'left' : 'too many'}`;
+    const count = n.toLocaleString('en-US');
+    return `${count} ${n === 1 ? 'character' : 'characters'} ${left >= 0 ? 'left' : 'too many'}`;
   }
 
   protected focusField(event: Event, field: FlightField): void {

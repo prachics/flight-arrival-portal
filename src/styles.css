@@ -76,8 +76,13 @@ svg.i {
   display: flex;
   align-items: center;
   gap: 10px;
+  min-width: 0; /* the name may wrap; the Sign out button never does */
   font-weight: 700;
   color: var(--green-800);
+}
+.appbar .btn-sm {
+  flex: none;
+  white-space: nowrap;
 }
 .brand .mark {
   display: flex;
@@ -474,8 +479,34 @@ textarea.input {
   font-size: 16px;
   font-weight: 400;
 }
+.guide {
+  margin: 0 0 22px;
+  padding: 0 14px;
+  font-size: 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.guide summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 600;
+  color: var(--green-700);
+  text-decoration: underline;
+  cursor: pointer;
+}
+.guide ul {
+  margin: 4px 0 12px;
+  padding-left: 20px;
+}
+.guide li {
+  margin-bottom: 8px;
+}
+.guide p {
+  margin: 0 0 14px;
+}
 .aside {
-  margin-top: 16px;
+  display: none; /* wide screens only; narrow screens use the collapsible guide */
   padding: 20px;
   font-size: 16px;
   background: var(--surface);
@@ -497,6 +528,30 @@ textarea.input {
   margin: 0;
 }
 
+@media (max-width: 480px) {
+  .appbar {
+    min-height: 56px;
+    padding: 6px 12px;
+  }
+  .brand {
+    gap: 8px;
+    font-size: 16px;
+  }
+  .brand .mark {
+    width: 32px;
+    height: 32px;
+  }
+  main {
+    padding: 16px 12px 28px;
+  }
+}
+
+@media (max-width: 360px) {
+  .brand .mark {
+    display: none; /* decorative; keeps the name on one line beside Sign out */
+  }
+}
+
 @media (min-width: 1024px) {
   main {
     padding-top: 32px;
@@ -514,7 +569,10 @@ textarea.input {
     align-items: start;
   }
   .aside {
-    margin-top: 0;
+    display: block;
+  }
+  .guide {
+    display: none;
   }
   /* Side-by-side fields share rows (label, hint, input, message) so the inputs line up. */
   .row2 {

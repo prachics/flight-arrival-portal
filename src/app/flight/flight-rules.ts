@@ -81,7 +81,7 @@ export function flightErrors(v: FlightFormValue): FieldMessage[] {
   else if (Number(guests) < 1) add('numOfGuests', 'Number of people must be 1 or more');
 
   if (v.comments.trim().length > LIMITS.comments)
-    add('comments', 'Comments must be 1000 characters or fewer');
+    add('comments', 'Comments must be 1,000 characters or fewer');
 
   return errors;
 }

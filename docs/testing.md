@@ -37,7 +37,8 @@
 | Warnings appear after leaving the field, do not block Continue and are repeated on review                                                                                                                                                 | `flight-page.spec.ts`    |
 | Review shows the normalized values that will be sent, with the weekday and "Not provided"; its heading takes focus                                                                                                                        | `flight-page.spec.ts`    |
 | Edit details keeps every entry exactly as typed and focuses the form heading; invalid values never reach review                                                                                                                           | `flight-page.spec.ts`    |
-| Comments counter from 900 characters, including "too many"                                                                                                                                                                                | `flight-page.spec.ts`    |
+| Comments counter from 900 characters, including "too many", with comma separators ("2,000 characters too many")                                                                                                                           | `flight-page.spec.ts`    |
+| Narrow-screen guide: collapsed, before the first field, same content as the side panel; scheduled-time hint; past dates selectable (no `min`/`max`) and only warned                                                                       | `flight-page.spec.ts`    |
 
 Unit tests cannot prove real browser storage behavior or Firebase project settings. Those are covered by the manual checks below.
 
@@ -95,12 +96,25 @@ Repeat A1, A2, A4 and A9 on every environment that uses the key: localhost, the 
 
 ## Manual acceptance: flight form (Issue 4)
 
-Run on the UAT preview after signing in. A row is marked passed only after it has actually been performed.
+Run on the UAT preview after signing in. A row is marked passed only after it has actually been performed and confirmed.
 
-| #   | Check                 | Steps                                                                                         | Expected                                                                                             | Result  |
-| --- | --------------------- | --------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | ------- |
-| B1  | Keyboard only         | Tab through the form, Continue empty, follow a summary link, complete it, Edit details        | Visible focus everywhere; summary then field focus; review heading, then form heading after Edit     | not run |
-| B2  | 320 px and 200 % zoom | Narrow window to 320 px; then desktop at 200 % zoom                                           | No horizontal scrolling; nothing cut off; help panel below the form                                  | not run |
-| B3  | iOS Safari pickers    | Use the date and time pickers; also leave the date half filled if the picker allows it        | Values appear on review unchanged; record what a half-filled date shows                              | not run |
-| B4  | Screen reader         | VoiceOver (iOS) and a desktop screen reader: field hints, an error, a warning, review heading | Hint, error and warning are read with the field; "Check your details" is announced                   | not run |
-| B5  | Desktop layout        | Window at 1024 px and wider                                                                   | Paired fields side by side with inputs aligned; help panel on the right; review buttons side by side | not run |
+| #   | Check                   | Steps                                                                                                                                         | Expected                                                                                                                                     | Result                             |
+| --- | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
+| B1  | Form behavior           | Continue empty; correct fields one by one; enter a past date and 11+ people; review; Edit details; type past 900 and 1,000 comment characters | Errors clear as fields are fixed; warnings never block; review shows the values to be sent; entries kept after Edit; comments limit enforced | Pass (Chrome, round 1)             |
+| B2  | Keyboard only           | Tab through the whole form, Continue empty, follow a summary link, complete it, Continue, Edit details                                        | Visible focus everywhere; summary then field focus; review heading, then form heading after Edit                                             | not run                            |
+| B3  | Narrow screens and zoom | 320 px and 375 px wide; then desktop at 200 % zoom. Open "Where to find these details"                                                        | No horizontal scrolling; header on one line with Sign out unwrapped; guide collapsed before the first field                                  | not run (retest the round 1 fixes) |
+| B4  | iOS Safari pickers      | Use the date and time pickers; pick a past date; leave the date half filled if the picker allows it                                           | Values appear on review unchanged; a past date only warns; record what a half-filled date shows                                              | not run                            |
+| B5  | Screen reader           | VoiceOver (iOS) and a desktop screen reader: field hints, an error, a warning, the guide, the review heading                                  | Hint, error and warning are read with the field; the guide expands and is read; "Check your details" is announced                            | not run                            |
+| B6  | Desktop layout          | Window at 1024 px and wider                                                                                                                   | Paired fields side by side with inputs aligned; help panel on the right; review buttons side by side                                         | not run                            |
+
+**Round 1:** 2026-12-22 by Prachi Saibewar, Chrome, UAT preview version `894747f444c6e6ac`. B1 passed. Only B1 was confirmed; the other rows were not performed or not confirmed.
+
+Round 1 findings, fixed after the round and not yet retested on the preview (B3):
+
+- Sign out wrapped onto two lines on a narrow screen. It no longer wraps.
+- The narrow-screen header was tall. It is now 56 px, and the decorative plane icon is hidden below 360 px so the name stays on one line.
+- The help guide was only reachable at the end of the mobile form. It is now a collapsed "Where to find these details" section before the first field; wide screens keep the side panel.
+- Character counts had no thousands separator ("1000"). They now read "1,000", in the counter and the comments error.
+- The arrival time hint now asks for the scheduled arrival time on the booking, in local time where the guest lands.
+
+Kept as designed: past dates stay selectable and only show a warning.

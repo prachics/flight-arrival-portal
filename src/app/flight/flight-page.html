@@ -31,6 +31,12 @@
         enter the last flight.
       </p>
 
+      <!-- Narrow screens: the guide sits before the fields, collapsed. Wide screens use the side panel. -->
+      <details class="guide">
+        <summary>Where to find these details</summary>
+        <ng-container [ngTemplateOutlet]="guide" />
+      </details>
+
       <form [formGroup]="form" (ngSubmit)="continue()" (focusout)="onFocusOut($event)" novalidate>
         <div class="row2">
           <div class="field">
@@ -114,7 +120,10 @@
 
           <div class="field">
             <label for="arrivalTime">Arrival time</label>
-            <p class="hint" id="arrivalTime-hint">Local time at the airport where you land</p>
+            <p class="hint" id="arrivalTime-hint">
+              The scheduled arrival time on your booking, in local time at the airport where you
+              land
+            </p>
             <input
               id="arrivalTime"
               class="input"
@@ -193,16 +202,23 @@
 
     <aside class="aside" aria-labelledby="help-title">
       <h2 id="help-title">Where to find this</h2>
-      <ul>
-        <li>Your airline booking confirmation email or app.</li>
-        <li>The flight number is the airline code and a number, like AA1234.</li>
-        <li>Use your <b>last</b> flight if you have a connection.</li>
-        <li>On an overnight flight, use the date you <b>land</b>.</li>
-        <li>Arrival time is the <b>local time</b> at the airport where you land.</li>
-      </ul>
-      <p><b>Need help?</b> Contact your vacation representative.</p>
+      <ng-container [ngTemplateOutlet]="guide" />
     </aside>
   </div>
+
+  <ng-template #guide>
+    <ul>
+      <li>Your airline booking confirmation email or app.</li>
+      <li>The flight number is the airline code and a number, like AA1234.</li>
+      <li>Use your <b>last</b> flight if you have a connection.</li>
+      <li>On an overnight flight, use the date you <b>land</b>.</li>
+      <li>
+        Arrival time is the <b>scheduled</b> arrival time on your booking, in <b>local time</b> at
+        the airport where you land.
+      </li>
+    </ul>
+    <p><b>Need help?</b> Contact your vacation representative.</p>
+  </ng-template>
 } @else if (payload(); as p) {
   <div class="card">
     <ol class="steps" aria-label="Progress">

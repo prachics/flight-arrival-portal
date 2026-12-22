@@ -43,6 +43,7 @@ This file is the single source for design rules, response handling and guest-fac
 
 - **Type:** system font stack only, with no web fonts. Body and labels 17 px, hints 15 px, summary values 18 px, headings 25 px, success heading 28 px.
 - **Targets:** inputs 48 px, buttons 52 px, small buttons (Sign out, Show) 44 px.
+- **Header on narrow screens:** 56 px tall at 480 px and below; Sign out never wraps; the decorative plane icon is hidden below 360 px so the name stays on one line.
 - **Icons:** inline SVG line icons from one sprite, `stroke: currentColor`. No emoji.
 - **Motion:** only the submit spinner moves. It stops under `prefers-reduced-motion`.
 
@@ -73,11 +74,11 @@ This file is the single source for design rules, response handling and guest-fac
 | Airline | "Not listed? Just type the airline name." (added with the suggestion list, Issue 6) | required, trimmed, ≤ 100 | none |
 | Flight number | "Shown on your booking, e.g. AA1234" (example in the hint only; the box starts empty) | required; letters, digits, space, hyphen; ≥ 1 digit; ≤ 10. Trim, upper-case, collapse spaces | unusual pattern; prefix maps to a different airline, codeshare allowed (Issue 6, with the airline list) |
 | Arrival date | "The date you land. On an overnight flight, this may be the day after you leave." | required, real date; sent as `YYYY-MM-DD` | in the past; more than 12 months ahead |
-| Arrival time | "Local time at the airport where you land" | required; sent as `HH:mm` | none |
+| Arrival time | "The scheduled arrival time on your booking, in local time at the airport where you land" | required; sent as `HH:mm` | none |
 | Number of people | "Everyone arriving on this flight, including you" (starts empty) | whole number ≥ 1; sent as a number | more than 10 |
 | Comments (optional) | "Anything we should know, like an infant, extra luggage or mobility help. Don't include passport numbers, payment details or medical information." | trimmed, ≤ 1000; key omitted if blank | counter shown from 900 characters ("48 characters left") |
 
-- **Assessment assumptions.** The length limits (airline 100, flight number 10, comments 1000) are technical limits chosen for this assessment to keep requests a sensible size. They are not confirmed business rules. A flight number is normally 3 to 7 characters, so 10 leaves room for spaces and hyphens. Adjust them if the business confirms other limits.
+- **Assessment assumptions.** The length limits (airline 100, flight number 10, comments 1,000) are technical limits chosen for this assessment to keep requests a sensible size. They are not confirmed business rules. A flight number is normally 3 to 7 characters, so 10 leaves room for spaces and hyphens. Adjust them if the business confirms other limits.
 - **Flight number pattern.** The "typical" check allows two-character designators that mix letters and digits (U2, 3U, B6), three-letter codes (AAL), an optional space or hyphen, 1 to 4 digits with leading zeros, and an optional suffix letter. Anything else is a warning, never an error.
 - **Number of people.** Only ASCII digits are accepted, with no sign, decimal point, exponent or separators, and the value must be a safe integer (`Number.isSafeInteger`). There is no upper limit; more than 10 is a warning.
 - **Dates.** "Past" and "more than a year away" compare against today in the guest's own time zone. The destination time zone is unknown, so both are warnings only.
@@ -163,7 +164,8 @@ Style rules (GOV.UK Design System and NN/g guidance):
   - Arrival date: "Enter your arrival date" · "Arrival date must be a real date"
   - Arrival time: "Enter your arrival time"
   - Number of people: "Enter the number of people" · "Number of people must be a whole number, like 2" · "Number of people must be 1 or more"
-  - Comments: "Comments must be 1000 characters or fewer"
+  - Comments: "Comments must be 1,000 characters or fewer"
+  - Counts use comma separators: "48 characters left", "2,000 characters too many".
 - Warnings:
   - Past date: "This date is in the past. Check your arrival date."
   - Far-future date: "This date is more than a year away. Check the year."
@@ -171,9 +173,9 @@ Style rules (GOV.UK Design System and NN/g guidance):
   - Unusual pattern: "This doesn't look like a typical flight number, like AA1234. Check your booking."
   - Airline mismatch: "{XX} flight numbers are usually {Airline}, not {entered}. Check that both match your booking. If they do, you can continue."
 
-**Help panel** (beside the form on desktop, below it on mobile)
-- Title: "Where to find this"
-- Your airline booking confirmation email or app. · The flight number is the airline code and a number, like AA1234. · Use your **last** flight if you have a connection. · On an overnight flight, use the date you **land**. · Arrival time is the **local time** at the airport where you land.
+**Help panel** (side panel at 1024 px and up; below that, a collapsed section before the first field)
+- Title: "Where to find this" (side panel) · "Where to find these details" (collapsed section)
+- Your airline booking confirmation email or app. · The flight number is the airline code and a number, like AA1234. · Use your **last** flight if you have a connection. · On an overnight flight, use the date you **land**. · Arrival time is the **scheduled** arrival time on your booking, in **local time** at the airport where you land.
 - "**Need help?** Contact your vacation representative."
 
 **Review**

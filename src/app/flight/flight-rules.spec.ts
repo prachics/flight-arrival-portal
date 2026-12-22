@@ -113,7 +113,7 @@ describe('flightErrors', () => {
   it('comments: 1000 characters after trimming is the limit', () => {
     expect(errorsFor({ comments: ` ${'a'.repeat(1000)}\n` })).toEqual([]);
     expect(errorsFor({ comments: 'a'.repeat(1001) })).toEqual([
-      'Comments must be 1000 characters or fewer',
+      'Comments must be 1,000 characters or fewer',
     ]);
   });
 });
