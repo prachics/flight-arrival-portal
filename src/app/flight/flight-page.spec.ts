@@ -1,5 +1,11 @@
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Title } from '@angular/platform-browser';
+import { provideRouter } from '@angular/router';
+import { FakeAuthBackend } from '../../testing/fake-auth-backend';
+import { AUTH_BACKEND } from '../auth/auth-backend';
+import { AuthService } from '../auth/auth.service';
 import { FLIGHT_TITLE, FlightPage, REVIEW_TITLE } from './flight-page';
 
 describe('FlightPage', () => {
@@ -44,6 +50,17 @@ describe('FlightPage', () => {
 
   beforeEach(async () => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date(2098, 5, 1, 12) }); // "today" = 2098-06-01
+    const fake = new FakeAuthBackend();
+    fake.becomeReady('uid-1');
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: AUTH_BACKEND, useValue: fake },
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+      ],
+    });
+    await TestBed.inject(AuthService).whenReady();
     fixture = TestBed.createComponent(FlightPage);
     el = fixture.nativeElement;
     await fixture.whenStable();

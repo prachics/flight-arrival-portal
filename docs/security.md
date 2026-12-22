@@ -12,6 +12,18 @@ Living document. It records known limitations and decisions as the application i
 
 **Production alternative:** the browser would call a server-side function that verifies the user's Firebase ID token, checks the user is entitled to submit for that reservation, validates the payload, and calls the downstream API with a credential held in a secret manager. This requires a backend and a paid Firebase plan, and is out of scope for this assessment.
 
+## Mock builds cannot reach the assessment API
+
+The development and uat builds (local runs and preview deployments) never send a submission to the assessment API:
+
+- They submit to a same-origin placeholder URL (`/mock-api/flightInfoChallenge`), not the real endpoint, and carry a placeholder token. Even if the mock were removed, a request could only reach this site.
+- The mock interceptor answers every request whose URL contains `flightInfoChallenge`, including the real endpoint URL, and never forwards it.
+- CI checks that the production bundle contains the real endpoint and none of the mock code or demo banner.
+
+## Duplicate submissions
+
+The application only reduces accidental duplicates in one browser tab: one request at a time, no automatic retries, disabled buttons while sending, a best-effort "Leave site?" prompt, and a per-tab marker so a refresh shows the earlier result instead of the form. The marker needs session storage: if the browser blocks it or it is full, a refresh shows the form again with no duplicate warning, so the guest copy never promises that a refresh is safe. This is **not server-side idempotency**. A new tab, another device, or signing out and back in can send the same details again, and an uncertain outcome may already have been recorded. Real deduplication needs the API to accept an idempotency key or detect repeats; the assessment API does not document one, so none is sent.
+
 ## Dependency audit
 
 **Assessed:** 2026-12-22, `npm audit`, Node 22.23.2, npm 10.9.8.

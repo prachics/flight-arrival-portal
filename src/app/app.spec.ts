@@ -1,4 +1,6 @@
 import { Location } from '@angular/common';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideLocationMocks } from '@angular/common/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
@@ -6,6 +8,8 @@ import { FakeAuthBackend } from '../testing/fake-auth-backend';
 import { App } from './app';
 import { routes } from './app.routes';
 import { AUTH_BACKEND } from './auth/auth-backend';
+import { FlightSubmission } from './flight/flight-submission';
+import { MOCK_CHALLENGE_URL } from './flight/mock-api.interceptor';
 
 // Acceptance tests for Issue 3: real routes and guards, Firebase replaced by a fake.
 describe('App: sign-in and protected route', () => {
@@ -33,6 +37,8 @@ describe('App: sign-in and protected route', () => {
         { provide: AUTH_BACKEND, useValue: fake },
         provideRouter(routes),
         provideLocationMocks(),
+        provideHttpClient(),
+        provideHttpClientTesting(),
       ],
     });
     router = TestBed.inject(Router);
@@ -132,5 +138,32 @@ describe('App: sign-in and protected route', () => {
     expect(router.url).toBe('/flight');
     expect(heading()).toBe('Your arrival flight');
     expect(signOutButton()).toBeDefined();
+  });
+
+  it('mock builds show the demo banner (tests run with the development environment)', async () => {
+    fake.becomeReady(null);
+    await open('/sign-in');
+    expect(el.querySelector('.demo-banner')?.textContent?.trim()).toBe(
+      'Demo mode: nothing you submit is sent.',
+    );
+  });
+
+  it('Sign out is disabled while a submission is in flight', async () => {
+    fake.becomeReady('uid-1');
+    await open('/flight');
+    const result = TestBed.inject(FlightSubmission).submit({
+      airline: 'A',
+      arrivalDate: '2099-01-15',
+      arrivalTime: '14:30',
+      flightNumber: 'AA1',
+      numOfGuests: 1,
+    });
+    await settle();
+    expect(signOutButton()!.disabled).toBe(true);
+
+    TestBed.inject(HttpTestingController).expectOne(MOCK_CHALLENGE_URL).flush('true');
+    await result;
+    await settle();
+    expect(signOutButton()!.disabled).toBe(false);
   });
 });
