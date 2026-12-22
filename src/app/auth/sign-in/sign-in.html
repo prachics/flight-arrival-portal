@@ -1,0 +1,113 @@
+<div class="card">
+  <h1>Welcome! Let us know when you arrive</h1>
+
+  @if (authError(); as message) {
+    <div class="alert error" role="alert">
+      <svg class="i" aria-hidden="true"><use href="#alert" /></svg>
+      <p>{{ message }}</p>
+    </div>
+  } @else if (errors().length) {
+    <div class="alert error" tabindex="-1" aria-labelledby="error-summary-title" #summary>
+      <svg class="i" aria-hidden="true"><use href="#alert" /></svg>
+      <div>
+        <h2 id="error-summary-title">There is a problem</h2>
+        <ul>
+          @for (error of errors(); track error.field) {
+            <li>
+              <a [href]="'#' + error.field" (click)="focusField($event, error.field)">{{
+                error.message
+              }}</a>
+            </li>
+          }
+        </ul>
+      </div>
+    </div>
+  } @else {
+    <p class="lead">Sign in to share your arrival flight details for your upcoming vacation.</p>
+    <p class="small need-title"><b>You'll need:</b></p>
+    <ul class="small need-list">
+      <li>Your airline and flight number</li>
+      <li>Your arrival date and time</li>
+      <li>How many people are traveling</li>
+    </ul>
+  }
+
+  <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+    <div class="field">
+      <label for="email">Email</label>
+      <input
+        id="email"
+        class="input"
+        type="email"
+        formControlName="email"
+        autocomplete="email"
+        autocapitalize="none"
+        spellcheck="false"
+        [class.invalid]="errorFor('email')"
+        [attr.aria-invalid]="errorFor('email') ? true : null"
+        [attr.aria-describedby]="errorFor('email') ? 'email-error' : null"
+      />
+      @if (errorFor('email'); as message) {
+        <p class="err" id="email-error">
+          <svg class="i" aria-hidden="true"><use href="#alert" /></svg>
+          <span><span class="visually-hidden">Error: </span>{{ message }}</span>
+        </p>
+      }
+    </div>
+
+    <div class="field">
+      <label for="password">Password</label>
+      <div class="pw">
+        <input
+          #passwordInput
+          id="password"
+          class="input"
+          formControlName="password"
+          autocomplete="current-password"
+          [type]="showPassword() ? 'text' : 'password'"
+          [class.invalid]="errorFor('password')"
+          [attr.aria-invalid]="errorFor('password') ? true : null"
+          [attr.aria-describedby]="
+            errorFor('password') ? 'password-error password-help' : 'password-help'
+          "
+        />
+        <button
+          type="button"
+          class="btn-sm"
+          aria-controls="password"
+          aria-label="Show password"
+          [attr.aria-pressed]="showPassword()"
+          (click)="showPassword.set(!showPassword())"
+        >
+          <svg class="i" aria-hidden="true"><use href="#eye" /></svg>Show
+        </button>
+      </div>
+      @if (errorFor('password'); as message) {
+        <p class="err" id="password-error">
+          <svg class="i" aria-hidden="true"><use href="#alert" /></svg>
+          <span><span class="visually-hidden">Error: </span>{{ message }}</span>
+        </p>
+      }
+      <p class="small help" id="password-help">
+        Forgot your password? Contact your vacation representative.
+      </p>
+    </div>
+
+    <button type="submit" class="btn primary" [disabled]="busy()">
+      @if (busy()) {
+        <span class="spinner" aria-hidden="true"></span>Signing in…
+      } @else {
+        Sign in
+      }
+    </button>
+    <p class="small after-button">Use the email and password you were given.</p>
+  </form>
+</div>
+
+<details class="about">
+  <summary>About this site</summary>
+  <p>
+    This is an independent demo built for a software engineering assessment. It uses sample data
+    only.
+  </p>
+</details>
