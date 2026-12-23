@@ -61,3 +61,22 @@ test('phone: fixing errors one by one never moves the field being fixed', async 
   }
   expect(await summarySpare(page), 'held space given back').toBe(0); // scrolled: done in place
 });
+
+test('phone: Back from review keeps the entries, Forward returns to review', async ({
+  page,
+  guest,
+}) => {
+  await signIn(page, guest);
+  await fillForm(page);
+  await review(page);
+  await page.goBack();
+  await expect(heading(page, 'Your arrival flight')).toBeVisible();
+  await expect(page.getByLabel('Number of travelers')).toHaveValue(details().numOfGuests);
+  await expect(page.locator('.steps li.cur')).toHaveCSS('display', 'flex'); // the phone bar
+  const stepOf = () =>
+    page.locator('.steps li.cur').evaluate((li) => getComputedStyle(li, '::before').content);
+  expect(await stepOf()).toBe('"Step 1 of 3"');
+  await page.goForward();
+  await expect(heading(page, 'Review your flight details')).toBeVisible();
+  expect(await stepOf()).toBe('"Step 2 of 3"');
+});

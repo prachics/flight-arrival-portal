@@ -210,7 +210,15 @@ Built from the approved mockups, one stage per commit. Copy changes are in `docs
 | V3 browser: the real dialog: Stay signed in focused, Escape keeps the entries and returns focus to Sign out, Sign out signs out                                                             | `e2e/flows.spec.ts`                       |
 | V3 browser: fixing errors still moves nothing, now with the summary above the help card (layout tests use an airline with no suggestions, because an opening list scrolls itself into view) | `e2e/flows.spec.ts`, `e2e/mobile.spec.ts` |
 
+| V4: review rows: one per field with exactly what is sent, Change buttons named per field, each warning once under its row | `flight-page.spec.ts` |
+| V4: review has its own history entry; Back shows the form with entries kept; Forward rebuilds review, or shows the form's errors if a field became invalid; Change focuses its field | `flight-page.spec.ts` |
+| V4: Back and Forward after success keep it; Back while sending changes nothing (one request); after a rejection Back shows the form, Forward the review with the earlier-attempt warning | `flight-page-outcomes.spec.ts` |
+| V4 browser: Back and Forward around review on desktop and phone, a reload on `?step=review` shows the form, Change flight number, Back while sending and after success | `e2e/flows.spec.ts`, `e2e/mobile.spec.ts` |
+| V4 browser: the phone progress bar reads "Step 1 of 3", then "Step 2 of 3" on review | `e2e/mobile.spec.ts` |
+
 **Found by the layout tests in V3:** with the summary above the help card, Chrome's scroll anchoring picked a summary line as its reference; when a fixed error left the list, Chrome scrolled the page 24 px to follow the lines below it. Fixed with `overflow-anchor: none` on the summary space.
+
+**Found in the V4 screenshots:** the phone progress bar read "Step 1 of 3" on review. CSS counters skip hidden steps, so the count never passed 1; each step now has its own label.
 
 ## Manual acceptance: sign-in (UAT preview)
 

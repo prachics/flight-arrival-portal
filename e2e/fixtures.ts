@@ -149,7 +149,7 @@ export async function fillForm(page: Page, values = details()): Promise<void> {
 
 export async function review(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Review flight details' }).click();
-  await expect(heading(page, 'Check your details')).toBeVisible();
+  await expect(heading(page, 'Review your flight details')).toBeVisible();
 }
 
 export const confirmButton = (page: Page) => page.getByRole('button', { name: 'Confirm and send' });

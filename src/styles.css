@@ -608,10 +608,8 @@ h1[tabindex='-1']:focus {
   margin: 0 auto var(--s5); /* centred on every screen that shows it */
   padding: 0;
   list-style: none;
-  counter-reset: step;
 }
 .steps li {
-  counter-increment: step;
   position: relative;
   display: flex;
   flex-direction: column;
@@ -799,8 +797,73 @@ textarea.input {
 .wmsg svg {
   color: var(--warn);
 }
-.review-warning {
-  margin: -4px 0 20px;
+
+/* ---- review ---- */
+.rows {
+  margin: 0;
+}
+.rows > div {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px var(--s4);
+  padding: var(--s4) 0;
+  border-bottom: 1px solid var(--line);
+}
+.rows > div:first-child {
+  padding-top: 0;
+}
+.rows dt {
+  grid-column: 1;
+  font-size: 15px;
+  color: var(--muted);
+}
+.rows dd {
+  grid-column: 1;
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.rows dd.plain {
+  font-size: 17px;
+  font-weight: 400;
+  white-space: pre-line;
+}
+.rows dd .wmsg {
+  font-weight: 400;
+  white-space: normal;
+}
+.rows dd.change {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: center;
+}
+/* A text button: Change, and Back to flight details. */
+.link-btn {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 var(--s1);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--green-800);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  background: none;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.review-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s2);
+  margin-top: var(--s6);
+}
+.review-actions .sending {
+  margin: var(--s1) 0 0;
+  text-align: center;
 }
 /* The airline and flight number warning: 8 px under the pair, like a field's own warning. */
 .wmsg.pair {
@@ -979,8 +1042,9 @@ textarea.input {
   .steps li.cur .dot {
     display: none;
   }
+  /* Not a CSS counter: hidden steps don't count, so every step would read "Step 1". */
   .steps li.cur::before {
-    content: 'Step ' counter(step) ' of 3';
+    content: 'Step 1 of 3';
     position: static;
     width: auto;
     height: auto;
@@ -993,6 +1057,12 @@ textarea.input {
     margin-top: var(--s2);
     border-radius: 3px;
     background: linear-gradient(to right, var(--green-700) var(--p, 33.4%), #dbe7d8 0);
+  }
+  .steps li.cur:nth-child(2)::before {
+    content: 'Step 2 of 3';
+  }
+  .steps li.cur:nth-child(3)::before {
+    content: 'Step 3 of 3';
   }
   .steps:has(.cur:nth-child(2)) {
     --p: 66.7%;

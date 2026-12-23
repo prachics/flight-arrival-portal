@@ -2,7 +2,9 @@ import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Title } from '@angular/platform-browser';
-import { provideRouter } from '@angular/router';
+import { Location } from '@angular/common';
+import { provideLocationMocks } from '@angular/common/testing';
+import { Router, provideRouter } from '@angular/router';
 import { FakeAuthBackend } from '../../testing/fake-auth-backend';
 import { AUTH_BACKEND } from '../auth/auth-backend';
 import { AuthService } from '../auth/auth.service';
@@ -45,9 +47,9 @@ describe('FlightPage', () => {
     type('numOfGuests', ' 02 ');
   };
   const summaryRows = () =>
-    [...el.querySelectorAll('.sum > div')].map((row) => [
+    [...el.querySelectorAll('.rows > div')].map((row) => [
       row.querySelector('dt')!.textContent!.trim(),
-      row.querySelector('dd')!.textContent!.replace(/\s+/g, ' ').trim(),
+      row.querySelector('dd:not(.change)')!.textContent!.replace(/\s+/g, ' ').trim(),
     ]);
 
   beforeEach(async () => {
@@ -58,11 +60,15 @@ describe('FlightPage', () => {
       providers: [
         { provide: AUTH_BACKEND, useValue: fake },
         provideRouter([]),
+        provideLocationMocks(),
         provideHttpClient(),
         provideHttpClientTesting(),
       ],
     });
     await TestBed.inject(AuthService).whenReady();
+    // As at app start: the router follows browser Back and Forward (review has its own entry).
+    TestBed.inject(Router).initialNavigation();
+    await new Promise((resolve) => setTimeout(resolve));
     fixture = TestBed.createComponent(FlightPage);
     el = fixture.nativeElement;
     await fixture.whenStable();
@@ -142,8 +148,8 @@ describe('FlightPage', () => {
     type('arrivalDate', '2000-01-01');
     continueButton().click();
     await settle();
-    expect(heading().textContent).toBe('Check your details');
-    expect(el.querySelector('.review-warning')!.textContent).toContain('in the past');
+    expect(heading().textContent).toBe('Review your flight details');
+    expect(el.querySelector('.rows .wmsg')!.textContent).toContain('in the past');
   });
 
   it('empty Continue: lists every error in order, focuses the summary, prefixes the title, stays on the form', async () => {
@@ -366,11 +372,11 @@ describe('FlightPage', () => {
       expect(summaryRows()[0]).toEqual(['Airline', 'Island Hopper Air']);
     });
 
-    it('one source of truth: Edit details puts the form value back in the input', async () => {
+    it('one source of truth: Back to flight details puts the form value back in the input', async () => {
       fillValid();
       continueButton().click();
       await settle();
-      button('Edit details').click();
+      button('Back to flight details').click();
       await settle();
       expect(field('airline').value).toBe('  American Airlines ');
     });
@@ -401,8 +407,8 @@ describe('FlightPage', () => {
 
     continueButton().click();
     await settle();
-    expect(heading().textContent).toBe('Check your details');
-    expect(el.querySelector('.review-warning')!.textContent).toContain(
+    expect(heading().textContent).toBe('Review your flight details');
+    expect(el.querySelector('.rows .wmsg')!.textContent).toContain(
       'If your booking shows both, you can continue.',
     );
   });
@@ -424,8 +430,8 @@ describe('FlightPage', () => {
 
     continueButton().click();
     await settle();
-    expect(heading().textContent).toBe('Check your details');
-    expect(el.querySelector('.review-warning')!.textContent).toContain('This date is in the past.');
+    expect(heading().textContent).toBe('Review your flight details');
+    expect(el.querySelector('.rows .wmsg')!.textContent).toContain('This date is in the past.');
   });
 
   it('valid Continue: the review shows the normalized values that will be sent and takes focus', async () => {
@@ -433,27 +439,28 @@ describe('FlightPage', () => {
     continueButton().click();
     await settle();
 
-    expect(heading().textContent).toBe('Check your details');
+    expect(heading().textContent).toBe('Review your flight details');
     expect(document.activeElement).toBe(heading());
     expect(title()).toBe(REVIEW_TITLE);
     expect(summaryRows()).toEqual([
       ['Airline', 'American Airlines'],
       ['Flight number', 'AA 1234'],
-      ['Arrival', 'Thursday, January 15, 2099 2:30 PM local time'],
-      ['People', '2'],
+      ['Arrival date', 'Thursday, January 15, 2099'],
+      ['Arrival time', '2:30 PM local time'],
+      ['Travelers', '2 people'],
       ['Comments', 'Not provided'],
     ]);
-    expect(el.querySelector('.review-warning')).toBeNull();
+    expect(el.querySelector('.rows .wmsg')).toBeNull();
   });
 
-  it('Edit details returns to the form with every entry kept and focus on the heading', async () => {
+  it('Back to flight details returns to the form with every entry kept and focus on the heading', async () => {
     fillValid();
     type('comments', 'Traveling with an infant');
     continueButton().click();
     await settle();
     expect(summaryRows().at(-1)).toEqual(['Comments', 'Traveling with an infant']);
 
-    button('Edit details').click();
+    button('Back to flight details').click();
     await settle();
     expect(heading().textContent).toBe('Your arrival flight');
     expect(document.activeElement).toBe(heading());
@@ -639,8 +646,8 @@ describe('FlightPage', () => {
       fillValid();
       continueButton().click();
       await settle();
-      expect(heading().textContent).toBe('Check your details');
-      button('Edit details').click();
+      expect(heading().textContent).toBe('Review your flight details');
+      button('Back to flight details').click();
       await settle();
       expect(el.querySelector('.alert')).toBeNull();
     });
@@ -731,9 +738,102 @@ describe('FlightPage', () => {
     fillValid();
     continueButton().click();
     await settle();
-    expect(heading().textContent).toBe('Check your details');
+    expect(heading().textContent).toBe('Review your flight details');
     expect(entries.present()).toBe(true);
     fixture.destroy();
     expect(entries.present()).toBe(false);
+  });
+
+  describe('review: its own history entry, Change buttons, warnings under their rows', () => {
+    const location = () => TestBed.inject(Location);
+    const toReview = async () => {
+      fillValid();
+      continueButton().click();
+      await settle();
+      expect(heading().textContent).toBe('Review your flight details');
+    };
+
+    it('opening review adds ?step=review; browser Back shows the form with every entry kept', async () => {
+      await toReview();
+      expect(location().path()).toBe('/?step=review');
+      location().back();
+      await settle();
+      expect(heading().textContent).toBe('Your arrival flight');
+      expect(document.activeElement).toBe(heading());
+      expect(title()).toBe(FLIGHT_TITLE);
+      expect(field('flightNumber').value).toBe(' aa  1234 ');
+    });
+
+    it('Forward shows review again from the current values', async () => {
+      await toReview();
+      location().back();
+      await settle();
+      type('flightNumber', 'AA 99');
+      location().forward();
+      await settle();
+      expect(heading().textContent).toBe('Review your flight details');
+      expect(summaryRows()[1]).toEqual(['Flight number', 'AA 99']);
+      expect(title()).toBe(REVIEW_TITLE);
+    });
+
+    it('Forward after a field became invalid: the form, with its error summary', async () => {
+      await toReview();
+      location().back();
+      await settle();
+      type('arrivalTime', '');
+      location().forward();
+      await settle();
+      expect(heading().textContent).toBe('Your arrival flight');
+      expect(summaryLinks()).toEqual(['Enter your arrival time']);
+    });
+
+    it('Back to flight details goes back through history, so Forward returns to review', async () => {
+      await toReview();
+      button('Back to flight details').click();
+      await settle();
+      expect(location().path()).toBe('/');
+      expect(heading().textContent).toBe('Your arrival flight');
+    });
+
+    it('each Change button names its field and returns to it, with the entries kept', async () => {
+      await toReview();
+      const changes = [...el.querySelectorAll('.rows .change button')].map((b) =>
+        b.textContent!.replace(/\s+/g, ' ').trim(),
+      );
+      expect(changes).toEqual([
+        'Change airline',
+        'Change flight number',
+        'Change arrival date',
+        'Change arrival time',
+        'Change travelers',
+        'Change comments',
+      ]);
+      button('Change flight number').click();
+      await settle();
+      expect(heading().textContent).toBe('Your arrival flight');
+      expect(document.activeElement).toBe(field('flightNumber'));
+      type('flightNumber', 'AA 77');
+      continueButton().click();
+      await settle();
+      expect(summaryRows()[1]).toEqual(['Flight number', 'AA 77']);
+    });
+
+    it('each warning sits under its own row; the airline mismatch under the flight number', async () => {
+      fillValid();
+      type('airline', 'Delta');
+      type('arrivalDate', '2098-05-01');
+      type('numOfGuests', '14');
+      continueButton().click();
+      await settle();
+      const warningsIn = (label: string) =>
+        [...el.querySelectorAll('.rows > div')]
+          .find((row) => row.querySelector('dt')!.textContent!.trim() === label)!
+          .querySelectorAll('.wmsg').length;
+      expect(warningsIn('Airline')).toBe(0);
+      expect(warningsIn('Flight number')).toBe(1);
+      expect(warningsIn('Arrival date')).toBe(1);
+      expect(warningsIn('Travelers')).toBe(1);
+      expect(el.querySelectorAll('.rows .wmsg')).toHaveLength(3); // each once
+    });
   });
 });

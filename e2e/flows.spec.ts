@@ -88,7 +88,7 @@ test('double clicks and repeated presses while sending send one request', async 
   await fillForm(page);
   await review(page);
   await confirmButton(page).dblclick();
-  const sending = page.getByRole('button', { name: 'Submitting…' });
+  const sending = page.getByRole('button', { name: 'Sending…' });
   await expect(sending).toBeVisible();
   await sending.click({ force: true }); // force: it is aria-disabled, which Playwright would wait on
   await sending.press('Enter');
@@ -260,7 +260,7 @@ test('fixing errors does not move the fields, and no fixed error stays on screen
   await expect(page.getByText('Select Review flight details to check them.')).toBeVisible();
   expect(await summarySpare(page), 'held space given back').toBe(0); // scrolled: done in place
   await review(page);
-  await expect(page.getByRole('definition').filter({ hasText: /^DL 123$/ })).toBeVisible();
+  await expect(page.getByRole('definition').filter({ hasText: /^\s*DL 123\s*$/ })).toBeVisible();
 });
 
 test('the last error fixed near the top keeps the space blank, so that field does not move', async ({
@@ -278,4 +278,68 @@ test('the last error fixed near the top keeps the space blank, so that field doe
   await expect(page.getByText('Select Review flight details to check them.')).toBeVisible();
   expect(await airline.evaluate((el) => el.getBoundingClientRect().top)).toBeCloseTo(before, 0);
   expect(await summarySpare(page), 'held space kept').toBeGreaterThan(0);
+});
+
+test('browser Back from review keeps every entry; Forward returns to review; a refresh there shows the form', async ({
+  page,
+  guest,
+}) => {
+  await signIn(page, guest);
+  await fillForm(page);
+  await review(page);
+  await expect(page).toHaveURL(/\/flight\?step=review$/);
+
+  await page.goBack();
+  await expect(heading(page, 'Your arrival flight')).toBeFocused();
+  await expect(page.getByLabel('Flight number')).toHaveValue(details().flightNumber);
+  await expect(page.getByLabel('Comments')).toHaveValue(details().comments);
+
+  await page.goForward();
+  await expect(heading(page, 'Review your flight details')).toBeVisible();
+  await expect(page.getByRole('definition').filter({ hasText: /^\s*DL 123\s*$/ })).toBeVisible();
+
+  await page.reload(); // nothing to review after a reload: the form, and the step leaves the address
+  await expect(heading(page, 'Your arrival flight')).toBeVisible();
+  await expect(page).toHaveURL(/\/flight$/);
+});
+
+test('Change flight number: back to that field with everything kept, then review shows the new value', async ({
+  page,
+  guest,
+}) => {
+  await signIn(page, guest);
+  await fillForm(page);
+  await review(page);
+  await page.getByRole('button', { name: 'Change flight number' }).click();
+  const flightNumber = page.getByLabel('Flight number');
+  await expect(flightNumber).toBeFocused();
+  await expect(page.getByLabel('Arrival time')).toHaveValue(details().arrivalTime);
+  await flightNumber.fill('DL 456');
+  await review(page);
+  await expect(page.getByRole('definition').filter({ hasText: /^\s*DL 456\s*$/ })).toBeVisible();
+});
+
+test('Back while sending changes nothing; after success, Back and Forward never offer sending again', async ({
+  page,
+  api,
+  guest,
+}) => {
+  api.reply('hold');
+  await signIn(page, guest);
+  await fillForm(page);
+  await review(page);
+  await confirmButton(page).click();
+  await expect.poll(() => api.requests.length).toBe(1);
+
+  await page.goBack();
+  await expect(page.getByRole('button', { name: 'Sending…' })).toBeVisible();
+  await api.release(200, 'true');
+  await expect(heading(page, "You're all set")).toBeVisible();
+
+  await page.goForward();
+  await expect(heading(page, "You're all set")).toBeVisible();
+  await page.goBack();
+  await expect(heading(page, "You're all set")).toBeVisible();
+  await expect(confirmButton(page)).toHaveCount(0);
+  expect(api.requests).toHaveLength(1);
 });

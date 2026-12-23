@@ -11,14 +11,14 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { NgTemplateOutlet } from '@angular/common';
+import { Location, NgTemplateOutlet } from '@angular/common';
 import { Combobox, ComboboxPopup, ComboboxWidget } from '@angular/aria/combobox';
 import { Listbox, Option } from '@angular/aria/listbox';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { Title } from '@angular/platform-browser';
-import { Router } from '@angular/router';
-import { map } from 'rxjs';
+import { ActivatedRoute, Router } from '@angular/router';
+import { map, skip } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
 import { FLIGHT_TITLE, pageTitle } from '../page-title';
 import { UnsavedEntries } from '../unsaved-entries';
@@ -48,7 +48,7 @@ function fitBelow(list: HTMLElement, input: HTMLElement): void {
   list.style.maxHeight = `${Math.round(Math.min(264, Math.max(140, room)))}px`;
 }
 
-export const REVIEW_TITLE = pageTitle('Check your details');
+export const REVIEW_TITLE = pageTitle('Review your flight details');
 export const SENDING_TEXT = 'Sending your details. Please keep this page open.';
 
 /** Form and review, then one screen per outcome. "Submitting" is review while a request is in flight. */
@@ -78,6 +78,8 @@ const TITLES: Record<Screen, string> = {
 };
 /** Screens without progress steps: success states, and service problems (a system state, not a step). */
 const NO_STEPS: Screen[] = ['success', 'already', 'no-token', 'refused'];
+/** Done: browser Back and Forward never bring back a form or review that could send again. */
+const FINAL: Screen[] = ['success', 'already'];
 
 @Component({
   selector: 'app-flight-page',
@@ -98,7 +100,16 @@ export class FlightPage {
   private readonly injector = inject(Injector);
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+  private readonly location = inject(Location);
   protected readonly submission = inject(FlightSubmission);
+  /**
+   * Review has its own history entry (`?step=review`), so browser Back returns to the form with every
+   * entry kept, and Forward goes to review again. True while that entry is this page's own.
+   */
+  private reviewPushed = false;
+  /** The field a Change button asked for, focused once the form is back. */
+  private pendingFocus: FlightField | undefined;
   /** The guard only opens this page once signed in; this is the guest the page belongs to. */
   private readonly uid = this.auth.uid();
 
@@ -158,10 +169,14 @@ export class FlightPage {
   );
   protected readonly warnings = computed(() => flightWarnings(this.value(), this.today));
   private readonly mismatch = computed(() => airlineMismatch(this.value()));
-  /** Review repeats every warning, the two-field one first (form order). */
-  protected readonly reviewWarnings = computed(() =>
-    [this.mismatch(), ...this.warnings().map((w) => w.message)].filter((m) => m !== null),
-  );
+  /** Review repeats each warning under its row; the airline mismatch goes under the flight number. */
+  protected reviewWarningsFor(field: FlightField): string[] {
+    const own = this.warnings()
+      .filter((w) => w.field === field)
+      .map((w) => w.message);
+    const mismatch = this.mismatch();
+    return field === 'flightNumber' && mismatch ? [...own, mismatch] : own;
+  }
   protected readonly commentsLength = computed(() => this.value().comments.trim().length);
   protected readonly airlineMatches = computed(() => searchAirlines(this.value().airline));
 
@@ -176,7 +191,16 @@ export class FlightPage {
     } else if (marker) {
       this.retryWarning.set(true);
       this.setScreen('uncertain'); // no details after a refresh: the guest enters them again
+    } else {
+      this.setScreen('form');
     }
+
+    // A reload (or a link) on ?step=review has no details to review: drop the step from the address.
+    if (this.route.snapshot.queryParamMap.has('step'))
+      void this.router.navigate([], { relativeTo: this.route, queryParams: {}, replaceUrl: true });
+    this.route.queryParamMap
+      .pipe(skip(1), takeUntilDestroyed()) // changes only: the current address was handled above
+      .subscribe((params) => this.onStepChange(params.get('step')));
 
     // Nothing to suggest: close, so Enter goes back to submitting the form. A closed list starts
     // again without a highlighted suggestion.
@@ -385,11 +409,44 @@ export class FlightPage {
       return;
     }
     this.payload.set(toPayload(value));
-    this.show('review');
+    this.openReview();
   }
 
-  protected edit(): void {
-    this.show('form');
+  /** Back to the form, optionally to one field. Through history when review was opened from it. */
+  protected edit(field?: FlightField): void {
+    if (this.reviewPushed && this.onReviewUrl()) {
+      this.pendingFocus = field;
+      this.location.back(); // onStepChange then shows the form
+    } else this.show('form', field);
+  }
+
+  /** Browser Back and Forward (and this page's own navigations) between the form and review. */
+  private onStepChange(step: string | null): void {
+    // Done, or sending (one request, and its result decides the next screen): stay.
+    if (FINAL.includes(this.step()) || this.submission.inFlight()) return;
+    if (step === 'review') {
+      this.reviewPushed = true;
+      // Forward: review again from the current values, or the form with its errors.
+      if (this.step() !== 'review') this.continue();
+    } else if (this.reviewPushed) {
+      this.reviewPushed = false;
+      const field = this.pendingFocus;
+      this.pendingFocus = undefined;
+      if (this.step() !== 'form') this.show('form', field);
+    }
+  }
+
+  private onReviewUrl(): boolean {
+    return this.route.snapshot.queryParamMap.get('step') === 'review';
+  }
+
+  /** Shows review, giving it its own history entry unless it already has one (Forward). */
+  private openReview(): void {
+    this.show('review');
+    if (!this.onReviewUrl()) {
+      this.reviewPushed = true;
+      void this.router.navigate([], { relativeTo: this.route, queryParams: { step: 'review' } });
+    }
   }
 
   protected async confirm(): Promise<void> {
@@ -397,7 +454,7 @@ export class FlightPage {
     const payload = this.payload();
     // Review only shows a payload built by a valid Continue; after a refresh there is none.
     if (!payload) {
-      this.show('form');
+      this.edit();
       return;
     }
     this.announcement.set(SENDING_TEXT);
@@ -411,7 +468,8 @@ export class FlightPage {
 
   /** Offline and uncertain: back to review, so sending again is always a deliberate choice. */
   protected tryAgain(): void {
-    this.show(this.payload() ? 'review' : 'form');
+    if (this.payload()) this.openReview();
+    else this.edit();
   }
 
   protected async copySummary(): Promise<void> {
@@ -440,14 +498,18 @@ export class FlightPage {
   protected readonly formatDate = formatArrivalDate;
   protected readonly formatTime = formatArrivalTime;
 
-  /** Switch screens, set the tab title and move focus to the new heading so it is announced. */
-  private show(screen: Screen): void {
+  /**
+   * Switch screens, set the tab title and move focus to the new heading so it is announced, or to
+   * the field a Change button named.
+   */
+  private show(screen: Screen, field?: FlightField): void {
     this.setScreen(screen);
     this.copyStatus.set('');
     afterNextRender(
       () => {
         const heading = this.heading()?.nativeElement;
-        heading?.focus();
+        const target = field ? document.getElementById(field) : null;
+        (target ?? heading)?.focus();
         const outcome = screen !== 'form' && screen !== 'review';
         this.announcement.set(outcome ? (heading?.textContent?.trim() ?? '') : '');
       },
@@ -476,7 +538,7 @@ export function summaryText(p: FlightInfoPayload): string {
     `Airline: ${p.airline}`,
     `Flight number: ${p.flightNumber}`,
     `Arrival: ${formatArrivalDate(p.arrivalDate)}, ${formatArrivalTime(p.arrivalTime)} local time`,
-    `People: ${p.numOfGuests}`,
+    `Travelers: ${p.numOfGuests}`,
     ...(p.comments ? [`Comments: ${p.comments}`] : []),
   ].join('\n');
 }

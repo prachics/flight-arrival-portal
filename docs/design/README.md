@@ -60,7 +60,7 @@ This file is the single source for design rules, response handling and guest-fac
 - Date and time keep the browser's native pickers. iPhone Safari gives them an intrinsic width and centred text, so there they lose the native box, fill the column like every other input, and show a calendar or clock icon; an empty control shows nothing until a value is picked, so it never looks filled before the form has a value.
 - Every screen uses the same 720 px column. The form: progress, heading and lead above the card; the error summary, then a collapsed help card; then the form card in three groups (Flight information, Travelers, Additional comments) and a full-width Review flight details button. Review and outcome screens stay one column.
 - Outcome summaries show the four key rows (airline, flight number, arrival, people); Success adds Comments when they were entered. Review shows every field, and a blank comment shows as "Not provided".
-- **Progress steps (Flight details → Review → Done)** are centred (at most 420 px wide) and shown on Form, Errors, Review, Submitting, Uncertain, Not accepted and Offline. They are **hidden** on:
+- **Progress steps (Flight details → Review → Done)** are centred (at most 420 px wide) and shown on Form, Errors, Review, Sending, Uncertain, Not accepted and Offline. They are **hidden** on:
   - Checking your sign-in, and Sign in, because the journey hasn't started.
   - Service problem, because it is a system state, not a step.
   - Success and Already submitted, so the green check is the first thing seen.
@@ -149,6 +149,14 @@ One request at a time: submit and Sign out are disabled while it is in flight. N
 - When the flight page loads:
   - `submitted` → **Already submitted** ("Submitted Tue, Dec 22 at 2:41 PM").
   - `in-progress` → **Uncertain**, never the form, so a refresh doesn't quietly lead to a resubmission. This works only when the browser allows session storage (see below).
+- **Review has its own address** (`/flight?step=review`, a history entry pushed when review opens), so browser Back and Forward move between the form and review on the same page, with every entry kept:
+  - Back from review (or Back to flight details, or a Change button, which go back through history): the form, focus on its heading or on the field asked for.
+  - Forward: review again, rebuilt from the current values; if a field is now invalid, the form with its error summary.
+  - While sending: Back and Forward change nothing; one request, and its result decides the screen.
+  - After success or Already submitted: Back and Forward keep that screen, so nothing can be sent again from history.
+  - After not accepted, couldn't complete, uncertain or offline: Back shows the form; Forward shows review, with the earlier-attempt warning where it applies.
+  - A reload (or a link) on `?step=review` has nothing to review: the form (or the refresh-marker screen), and the step is dropped from the address.
+  - The page sets its own tab titles (the route has none): the router would otherwise reset the title after every Back or Forward.
 - Trade-off: flight details are never stored. After a refresh, the uncertain screen has no summary, and Try again opens an empty form; the guest must complete it and pass review again. An empty review is never shown.
 - If storage is blocked or full, the marker is skipped and sending still works; the in-memory state still allows only one request at a time. A malformed or unreadable marker counts as none. **Then a reload shows the empty form again, with no duplicate warning**, and no screen claims otherwise: the app never says a reload is safe, and the uncertain screen states the duplicate risk before the guest can reload.
 - **The flight page's code downloads on demand** (it is not in the first download). Sign-in starts the download alongside the sign-in request; a restored session downloads it on arrival. If it fails (offline, a flaky network, or a tab left open across a deploy, whose old file no longer exists):
@@ -231,12 +239,12 @@ Style rules (GOV.UK Design System and NN/g guidance):
 
 **Review**
 
-- Heading: "Check your details"
-- Lead: "Make sure everything matches your booking. Your details are not sent until you select Confirm and send."
-- Arrival line: "{Weekday}, {Month} {D}, {YYYY}" / "{h:mm AM/PM} local time"
-- Blank comments: "Not provided"
-- Buttons: "Confirm and send" · "Edit details"
-- Submitting: "Submitting…" · status "Sending your details. Please keep this page open." (under the button on narrow screens, beside it on wide screens)
+- Heading: "Review your flight details"
+- Lead: "Check that these details match your booking. Nothing is sent until you select Confirm and send."
+- Rows, no icons: Airline · Flight number · Arrival date "{Weekday}, {Month} {D}, {YYYY}" · Arrival time "{h:mm AM/PM} local time" · Travelers "1 person" / "{n} people" · Comments (blank: "Not provided")
+- Each row: a "Change" button, named for screen readers "Change airline" and so on; it returns to the form with every entry kept and focus in that field. Each warning appears once, under its row; the airline mismatch under Flight number.
+- Buttons: "Confirm and send" (full width) · "Back to flight details" (text button under it)
+- Sending: "Sending…" · status "Sending your details. Please keep this page open." under the button. The Change buttons and Back to flight details are hidden, and the header's Sign out is disabled.
 - Retry review (after any sent attempt without a confirmed success: uncertain, not accepted, couldn't complete, or a refresh while sending; not after offline):
   - Lead: "You've already tried to send your details once. Check them again before you send them."
   - Warning: "Your earlier attempt may have been received" · "If you send again, your details may be sent twice. If you're not sure, contact your vacation representative first."

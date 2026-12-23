@@ -311,6 +311,139 @@
       Review flight details<svg class="i" aria-hidden="true"><use href="#arrow" /></svg>
     </button>
   </form>
+} @else if (step() === 'review') {
+  <ol class="steps" aria-label="Progress">
+    <li class="done">
+      <span class="dot"
+        ><svg class="i" aria-hidden="true"><use href="#check" /></svg></span
+      >Flight details<span class="visually-hidden"> (completed)</span>
+    </li>
+    <li class="cur" aria-current="step"><span class="dot">2</span>Review</li>
+    <li><span class="dot">3</span>Done</li>
+  </ol>
+  <div class="page-head">
+    <h1 tabindex="-1" #heading>Review your flight details</h1>
+    @if (retryWarning()) {
+      <p class="lead">
+        You've already tried to send your details once. Check them again before you send them.
+      </p>
+    } @else {
+      <p class="lead">
+        Check that these details match your booking. Nothing is sent until you select Confirm and
+        send.
+      </p>
+    }
+  </div>
+
+  @if (retryWarning()) {
+    <div class="alert warning">
+      <svg class="i" aria-hidden="true"><use href="#warn" /></svg>
+      <div>
+        <h2>Your earlier attempt may have been received</h2>
+        <p>
+          If you send again, your details may be sent twice. If you're not sure, contact your
+          vacation representative first.
+        </p>
+      </div>
+    </div>
+  }
+
+  <div class="card">
+    @if (payload(); as p) {
+      <!-- One row per field: exactly what will be sent, its warnings under it, and a way back to it. -->
+      <dl class="rows">
+        <ng-container
+          [ngTemplateOutlet]="row"
+          [ngTemplateOutletContext]="{ label: 'Airline', field: 'airline', value: p.airline }"
+        />
+        <ng-container
+          [ngTemplateOutlet]="row"
+          [ngTemplateOutletContext]="{
+            label: 'Flight number',
+            field: 'flightNumber',
+            value: p.flightNumber,
+          }"
+        />
+        <ng-container
+          [ngTemplateOutlet]="row"
+          [ngTemplateOutletContext]="{
+            label: 'Arrival date',
+            field: 'arrivalDate',
+            value: formatDate(p.arrivalDate),
+          }"
+        />
+        <ng-container
+          [ngTemplateOutlet]="row"
+          [ngTemplateOutletContext]="{
+            label: 'Arrival time',
+            field: 'arrivalTime',
+            value: formatTime(p.arrivalTime) + ' local time',
+          }"
+        />
+        <ng-container
+          [ngTemplateOutlet]="row"
+          [ngTemplateOutletContext]="{
+            label: 'Travelers',
+            field: 'numOfGuests',
+            value: p.numOfGuests + (p.numOfGuests === 1 ? ' person' : ' people'),
+          }"
+        />
+        <ng-container
+          [ngTemplateOutlet]="row"
+          [ngTemplateOutletContext]="{
+            label: 'Comments',
+            field: 'comments',
+            value: p.comments ?? 'Not provided',
+            plain: true,
+          }"
+        />
+      </dl>
+    }
+
+    <div class="review-actions">
+      <!-- Same button while sending, so focus stays on it; aria-disabled keeps it focusable. -->
+      <button
+        type="button"
+        class="btn primary"
+        [class.busy]="submission.inFlight()"
+        [attr.aria-disabled]="submission.inFlight() || null"
+        (click)="confirm()"
+      >
+        @if (submission.inFlight()) {
+          <span class="spinner" aria-hidden="true"></span>Sending…
+        } @else {
+          Confirm and send
+        }
+      </button>
+      @if (submission.inFlight()) {
+        <p class="small sending">{{ sendingText }}</p>
+      } @else {
+        <button type="button" class="link-btn" (click)="edit()">Back to flight details</button>
+      }
+    </div>
+  </div>
+
+  <ng-template #row let-label="label" let-field="field" let-value="value" let-plain="plain">
+    <div>
+      <dt>{{ label }}</dt>
+      <dd [class.plain]="plain">
+        {{ value }}
+        @for (message of reviewWarningsFor(field); track message) {
+          <p class="wmsg">
+            <svg class="i" aria-hidden="true"><use href="#warn" /></svg>
+            <span><span class="visually-hidden">Warning: </span>{{ message }}</span>
+          </p>
+        }
+      </dd>
+      @if (!submission.inFlight()) {
+        <dd class="change">
+          <button type="button" class="link-btn" (click)="edit(field)">
+            Change<span class="visually-hidden"> {{ label.toLowerCase() }}</span>
+          </button>
+        </dd>
+      }
+    </div>
+  </ng-template>
 } @else {
   <div class="card">
     @if (showSteps()) {
@@ -326,69 +459,6 @@
     }
 
     @switch (step()) {
-      @case ('review') {
-        <h1 tabindex="-1" #heading>Check your details</h1>
-        @if (retryWarning()) {
-          <p class="lead">
-            You've already tried to send your details once. Check them again before you send them.
-          </p>
-        } @else {
-          <p class="lead">
-            Make sure everything matches your booking. Your details are not sent until you select
-            Confirm and send.
-          </p>
-        }
-
-        @if (retryWarning()) {
-          <div class="alert warning">
-            <svg class="i" aria-hidden="true"><use href="#warn" /></svg>
-            <div>
-              <h2>Your earlier attempt may have been received</h2>
-              <p>
-                If you send again, your details may be sent twice. If you're not sure, contact your
-                vacation representative first.
-              </p>
-            </div>
-          </div>
-        }
-
-        @if (payload(); as p) {
-          <ng-container
-            [ngTemplateOutlet]="rows"
-            [ngTemplateOutletContext]="{ $implicit: p, all: true }"
-          />
-        }
-
-        @for (message of reviewWarnings(); track message) {
-          <p class="wmsg review-warning">
-            <svg class="i" aria-hidden="true"><use href="#warn" /></svg>
-            <span><span class="visually-hidden">Warning: </span>{{ message }}</span>
-          </p>
-        }
-
-        <div class="actions">
-          <!-- Same button while sending, so focus stays on it; aria-disabled keeps it focusable. -->
-          <button
-            type="button"
-            class="btn primary"
-            [class.busy]="submission.inFlight()"
-            [attr.aria-disabled]="submission.inFlight() || null"
-            (click)="confirm()"
-          >
-            @if (submission.inFlight()) {
-              <span class="spinner" aria-hidden="true"></span>Submitting…
-            } @else {
-              Confirm and send
-            }
-          </button>
-          @if (submission.inFlight()) {
-            <p class="small sending">{{ sendingText }}</p>
-          } @else {
-            <button type="button" class="btn secondary" (click)="edit()">Edit details</button>
-          }
-        </div>
-      }
-
       @case ('success') {
         <div class="hero">
           <span class="ok"
@@ -530,8 +600,8 @@
   </div>
 }
 
-<!-- Review shows every field; outcome screens show the four key rows, success adds comments if given. -->
-<ng-template #rows let-p let-all="all" let-comments="comments">
+<!-- Outcome screens show the four key rows; success adds comments if given. -->
+<ng-template #rows let-p let-comments="comments">
   <dl class="sum">
     <div>
       <dt>
@@ -556,11 +626,11 @@
     </div>
     <div>
       <dt>
-        <svg class="i" aria-hidden="true"><use href="#users" /></svg>People
+        <svg class="i" aria-hidden="true"><use href="#users" /></svg>Travelers
       </dt>
       <dd>{{ p.numOfGuests }}</dd>
     </div>
-    @if (all || (comments && p.comments)) {
+    @if (comments && p.comments) {
       <div>
         <dt>
           <svg class="i" aria-hidden="true"><use href="#note" /></svg>Comments
