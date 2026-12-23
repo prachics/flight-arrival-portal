@@ -71,7 +71,7 @@ This file is the single source for design rules, response handling and guest-fac
 - On an invalid submit, the error summary receives focus and links to each field.
 - When the flight page opens (after sign-in or a reload), its heading receives focus, as on every later step.
 - Outcome headings receive focus. A polite `aria-live` region announces "Sending your details" and the outcome.
-- The password Show control is a real `<button aria-pressed>`.
+- The password Show control is a real `<button aria-pressed>` (the eye icon inside the field).
 - Colour is never the only signal: errors and warnings always carry an icon and text.
 - On a validation error, the browser tab title starts with "Error: ".
 - Manual checks: 320 px width, 200 % zoom, keyboard only, VoiceOver (iOS) and desktop screen reader.
@@ -175,10 +175,12 @@ Style rules (GOV.UK Design System and NN/g guidance):
 
 **Sign in**
 
-- Heading: "Welcome! Let us know when you arrive"
-- Lead: "Sign in to share your arrival flight details for your upcoming vacation."
-- "You'll need:" Your airline and flight number · Your arrival date and time · How many people are traveling
-- Under the password field: "Forgot your password? Contact your vacation representative."
+- Heading: "Share your arrival details"
+- Lead: "Sign in to tell us which flight you're arriving on."
+- Panel "Have these details ready": Airline and flight number · Arrival date and time · Number of travelers (icons hidden from screen readers). Errors take the panel's place.
+- Email placeholder: "name@example.com"
+- Password: an eye button inside the field, named "Show password", with `aria-pressed` for its state; Edge's own reveal button is hidden.
+- Under Sign in: "Need help signing in?" "Contact your vacation representative." (contact wording pending a business decision)
 - Before the fields, also while errors show: "Use the email and password you were given."
 - Wrong email or password: "Email or password is incorrect. Check them and try again."
 - Too many attempts: "Too many attempts. Please wait a few minutes and try again."
