@@ -203,21 +203,6 @@ app-sign-in {
 app-sign-in .card {
   padding: var(--s6);
 }
-.logo {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 48px;
-  height: 48px;
-  margin-bottom: var(--s4);
-  border-radius: var(--r-panel);
-  background: var(--green-50);
-  color: var(--green-700);
-}
-.logo svg {
-  width: 24px;
-  height: 24px;
-}
 app-sign-in h1 {
   font-size: 30px;
 }
@@ -1089,12 +1074,9 @@ textarea.input {
   .dlg-actions {
     flex-direction: column;
   }
-  /* Sign-in: shorter, so Sign in shows without scrolling on most phones. The header has the mark. */
+  /* Sign-in: shorter, so Sign in shows without scrolling on most phones. */
   app-sign-in .card {
     padding: var(--s5) var(--s4);
-  }
-  .logo {
-    display: none;
   }
   app-sign-in h1 {
     font-size: 26px;
