@@ -57,7 +57,7 @@ npm run e2e
 
 The test suite includes 272 unit and component tests and 27 browser tests. CI runs lint, automated tests, builds and production bundle checks.
 
-A live API submission from a local production-configured build returned HTTP 200 with `true`.
+Two live API submissions, one from a local production-configured build and one from the deployed application, were both received (`true`).
 
 ## Trade-offs and future improvements
 

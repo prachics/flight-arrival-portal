@@ -2,7 +2,7 @@
 
 ## Summary
 
-Deployed commit: pending.
+Production runs commit `c796518`, deployed on 2026-12-23.
 
 | Verification             | Type        | Result                                                                               |
 | ------------------------ | ----------- | ------------------------------------------------------------------------------------ |
@@ -10,8 +10,8 @@ Deployed commit: pending.
 | Browser tests            | Automated   | 27 pass (Playwright, Chromium, desktop and phone) against the Firebase Auth Emulator |
 | CI                       | Automated   | Lint, tests, both builds and a production bundle scan on every pull request: pass    |
 | Sandbox checks           | Manual      | Pass ([details](#manual-verification))                                               |
-| Live API                 | Manual      | One submission, HTTP 200 `true` ([details](#live-api))                               |
-| Production               | See section | Pending ([details](#production))                                                     |
+| Live API                 | Manual      | Two submissions, both received ([details](#live-api))                                |
+| Production               | See section | Pass ([details](#production))                                                        |
 
 ## Commands
 
@@ -52,16 +52,17 @@ On the sandbox in mock mode unless stated, in desktop Chrome on macOS and Safari
 
 ## Live API
 
-One submission with synthetic flight details, from a local production-configured build, returned HTTP 200, `application/json`, body `true`, after a CORS preflight. With the token file empty, the app sent nothing and showed "Submissions aren't available right now". No other live submissions were made.
+One submission with synthetic flight details, from a local production-configured build, returned HTTP 200, `application/json`, body `true`, after a CORS preflight. With the token file empty, the app sent nothing and showed "Submissions aren't available right now". A second, from the deployed site with a test account and labelled synthetic details, showed "Flight details received" with the correct summary, a screen shown only for 2xx `true`. No other live submissions were made.
 
 ## Production
 
-| Check                                                                       | Type        | Result  |
-| --------------------------------------------------------------------------- | ----------- | ------- |
-| Bundle: real endpoint, no mock or test values, no source maps, under 500 kB | AI-assisted | Pending |
-| The served bundle is the scanned build                                      | AI-assisted | Pending |
-| `/`, `/sign-in` and `/flight` return HTTP 200 with the security headers     | AI-assisted | Pending |
-| Both reviewer accounts, refresh and token renewal                           | Manual      | Pending |
+| Check                                                                       | Type        | Result |
+| --------------------------------------------------------------------------- | ----------- | ------ |
+| Bundle: real endpoint, no mock or test values, no source maps, under 500 kB | AI-assisted | Pass   |
+| The served bundle is the scanned build                                      | AI-assisted | Pass   |
+| `/`, `/sign-in` and `/flight` return HTTP 200 with the security headers     | AI-assisted | Pass   |
+| Both reviewer accounts, refresh and token renewal                           | Manual      | Pass   |
+| One live submission from the deployed site                                  | Manual      | Pass   |
 
 ## Limitations
 
