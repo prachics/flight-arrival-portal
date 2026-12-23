@@ -137,16 +137,20 @@ describe('FlightPage: submission and outcomes', () => {
     });
 
     it('focuses "You\'re all set", announces it, hides the steps, shows the four key rows', () => {
-      expect(headingText()).toBe("You're all set");
+      expect(headingText()).toBe('Flight details received');
       expect(document.activeElement).toBe(heading());
-      expect(live()).toBe("You're all set");
-      expect(title()).toBe("You're all set – Flight Arrival Details");
+      expect(live()).toBe('Flight details received');
+      expect(title()).toBe('Flight details received – Flight Arrival Details');
       expect(steps()).toBeNull();
       expect(rows()).toEqual(['Airline', 'Flight number', 'Arrival', 'Travelers']); // no comments given
       expect(el.querySelector('.lead')!.textContent!.trim()).toBe(
-        "There's nothing else you need to do. This doesn't confirm an airport pickup.",
+        "There's nothing else you need to do. If your plans change, contact your vacation representative.",
       );
-      expect(el.textContent).not.toMatch(/transfer|submit another/i);
+      expect(el.textContent).not.toMatch(/transfer|submit another|pickup|all set/i);
+      // Unit tests build like development (mock answers): success must say nothing was sent.
+      expect(el.querySelector('.hero')!.textContent).toContain(
+        'Demo mode: nothing you submit is sent.',
+      );
       expect(button('Sign out')).toBeUndefined(); // the header keeps Sign out
     });
 
@@ -235,7 +239,7 @@ describe('FlightPage: submission and outcomes', () => {
 
       await confirm();
       await answer('true');
-      expect(headingText()).toBe("You're all set");
+      expect(headingText()).toBe('Flight details received');
     });
   });
 
@@ -302,7 +306,11 @@ describe('FlightPage: submission and outcomes', () => {
     expect(el.textContent).toContain('This is a problem on our side');
     expect(el.textContent).not.toMatch(NOT_FOR_GUESTS);
     expect(steps()).toBeNull();
-    expect(el.querySelectorAll('button')).toHaveLength(0);
+    // Next step: give the representative the details; nothing to retry.
+    expect(rows()).toEqual(['Airline', 'Flight number', 'Arrival', 'Travelers']);
+    expect([...el.querySelectorAll('button')].map((b) => b.textContent!.trim())).toEqual([
+      'Copy flight summary',
+    ]);
   });
 
   it.each([401, 403])(
@@ -317,6 +325,9 @@ describe('FlightPage: submission and outcomes', () => {
       expect(el.textContent).not.toMatch(/nothing was sent/i);
       expect(el.textContent).not.toMatch(NOT_FOR_GUESTS);
       expect(steps()).toBeNull();
+      expect(el.textContent).toContain('share the details below');
+      expect(rows()).toEqual(['Airline', 'Flight number', 'Arrival', 'Travelers']);
+      expect(button('Copy flight summary')).toBeDefined();
     },
   );
 
@@ -381,7 +392,7 @@ describe('FlightPage: submission and outcomes', () => {
 
       await confirm();
       await answer('true');
-      expect(headingText()).toBe("You're all set");
+      expect(headingText()).toBe('Flight details received');
       await reload();
       expect(headingText()).toBe('Already submitted');
     });
@@ -398,7 +409,7 @@ describe('FlightPage: submission and outcomes', () => {
         await toReview();
         await confirm();
         await answer('true');
-        expect(headingText()).toBe("You're all set");
+        expect(headingText()).toBe('Flight details received');
 
         await reload();
         expect(headingText()).toBe('Your arrival flight');
@@ -433,7 +444,7 @@ describe('FlightPage: submission and outcomes', () => {
     fake.emit(uid);
     await answer('true');
     expect(TestBed.inject(Router).url).toBe('/sign-in');
-    expect(el.textContent).not.toContain("You're all set");
+    expect(el.textContent).not.toContain('Flight details received');
     expect(sessionStorage.getItem(MARKER_KEY)).toBeNull();
   });
 
@@ -445,13 +456,13 @@ describe('FlightPage: submission and outcomes', () => {
       await toReview();
       await confirm();
       await answer('true');
-      expect(headingText()).toBe("You're all set");
+      expect(headingText()).toBe('Flight details received');
       location().back();
       await settle();
-      expect(headingText()).toBe("You're all set");
+      expect(headingText()).toBe('Flight details received');
       location().forward();
       await settle();
-      expect(headingText()).toBe("You're all set");
+      expect(headingText()).toBe('Flight details received');
       http.expectNone(CHALLENGE_URL);
     });
 

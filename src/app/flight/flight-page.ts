@@ -35,7 +35,8 @@ import {
   localToday,
   normalizeFlightNumber,
 } from './flight-rules';
-import { findAirline, searchAirlines } from './airlines';
+import { environment } from '../../environments/environment';
+import { airlineByName, searchAirlines } from './airlines';
 import { FlightSubmission, readMarker } from './flight-submission';
 
 /**
@@ -68,7 +69,7 @@ export type Screen =
 const TITLES: Record<Screen, string> = {
   form: FLIGHT_TITLE,
   review: REVIEW_TITLE,
-  success: pageTitle("You're all set"),
+  success: pageTitle('Flight details received'),
   already: pageTitle('Already submitted'),
   uncertain: pageTitle('Not confirmed'),
   rejected: pageTitle('Not accepted'),
@@ -132,6 +133,8 @@ export class FlightPage {
   protected readonly submittedAt = signal('');
   protected readonly copyStatus = signal('');
   protected readonly canCopy = typeof navigator.clipboard?.writeText === 'function';
+  /** Development and uat answer with the mock, so success repeats "nothing is sent" (empty in production). */
+  protected readonly demoBanner = environment.demoBanner;
   protected readonly sendingText = SENDING_TEXT;
   /** Suggestions under the Airline input. The form control stays the only source of the value. */
   // Opened and closed through the combobox's own model: a two-way binding to a copy can miss a
@@ -180,9 +183,9 @@ export class FlightPage {
   }
   protected readonly commentsLength = computed(() => this.value().comments.trim().length);
   protected readonly airlineMatches = computed(() => searchAirlines(this.value().airline));
-  /** A number-only flight with a listed airline: the code it probably starts with ("DL1234"). */
+  /** A number-only flight with an airline named on the list: the code it probably starts with. */
   protected readonly prefixed = computed(() => {
-    const airline = findAirline(this.value().airline);
+    const airline = airlineByName(this.value().airline);
     const number = normalizeFlightNumber(this.value().flightNumber);
     return airline && /^\d{1,4}[A-Z]?$/.test(number) ? airline.code + number : null;
   });
@@ -204,7 +207,12 @@ export class FlightPage {
 
     // A reload (or a link) on ?step=review has no details to review: drop the step from the address.
     if (this.route.snapshot.queryParamMap.has('step'))
-      void this.router.navigate([], { relativeTo: this.route, queryParams: {}, replaceUrl: true });
+      void this.router.navigate([], {
+        relativeTo: this.route,
+        queryParams: { step: null },
+        queryParamsHandling: 'merge', // keeps ?mock= (uat test scenarios)
+        replaceUrl: true,
+      });
     this.route.queryParamMap
       .pipe(skip(1), takeUntilDestroyed()) // changes only: the current address was handled above
       .subscribe((params) => this.onStepChange(params.get('step')));
@@ -464,7 +472,11 @@ export class FlightPage {
     this.show('review');
     if (!this.onReviewUrl()) {
       this.reviewPushed = true;
-      void this.router.navigate([], { relativeTo: this.route, queryParams: { step: 'review' } });
+      void this.router.navigate([], {
+        relativeTo: this.route,
+        queryParams: { step: 'review' },
+        queryParamsHandling: 'merge',
+      });
     }
   }
 

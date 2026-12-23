@@ -31,7 +31,7 @@ test('phone smoke: tap a suggestion, review and send, with no sideways scrolling
   await review(page);
   expect(await fitsWidth()).toBe(true);
   await confirmButton(page).tap();
-  await expect(heading(page, "You're all set")).toBeVisible();
+  await expect(heading(page, 'Flight details received')).toBeVisible();
   expect(await fitsWidth()).toBe(true);
   expect(api.requests).toHaveLength(1);
 });

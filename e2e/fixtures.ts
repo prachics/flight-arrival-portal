@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Page, Request, Route, expect, test as base } from '@playwright/test';
 
-const APP = 'http://localhost:4300';
+const APPS = ['http://localhost:4300', 'http://localhost:4301']; // e2e build, e2e-mock build
 const EMULATOR = 'http://127.0.0.1:9099';
 /** The e2e build submits here (src/environments/environment.e2e.ts); the `api` fixture answers. */
 const API_PATH = '/e2e-api/flightInfoChallenge';
@@ -29,7 +29,8 @@ export const test = base.extend<{ api: Api; guest: Guest }>({
     // Nothing leaves the machine: only the app and the Auth Emulator are reachable.
     await page.context().route('**/*', (route) => {
       const url = route.request().url();
-      if (url.startsWith(APP) || url.startsWith(EMULATOR)) return route.fallback();
+      if (APPS.some((app) => url.startsWith(app)) || url.startsWith(EMULATOR))
+        return route.fallback();
       outside.push(url);
       return route.abort('blockedbyclient');
     });

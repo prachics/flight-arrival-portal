@@ -31,7 +31,8 @@ test('happy path: the exact contract is sent once and success is shown', async (
   await fillForm(page);
   await review(page);
   await confirmButton(page).click();
-  await expect(heading(page, "You're all set")).toBeVisible();
+  await expect(heading(page, 'Flight details received')).toBeVisible();
+  await expect(page.getByText(/demo mode/i)).toHaveCount(0); // production-like build: really sent
 
   expect(api.requests).toHaveLength(1);
   const [request] = api.requests;
@@ -73,7 +74,7 @@ for (const [name, reply] of [
     await review(page);
     await confirmButton(page).click();
     await expect(heading(page, NOT_CONFIRMED)).toBeVisible();
-    await expect(heading(page, "You're all set")).toHaveCount(0);
+    await expect(heading(page, 'Flight details received')).toHaveCount(0);
     expect(api.requests).toHaveLength(1);
   });
 }
@@ -95,7 +96,7 @@ test('double clicks and repeated presses while sending send one request', async 
   await expect.poll(() => api.requests.length).toBe(1);
 
   await api.release(200, 'true');
-  await expect(heading(page, "You're all set")).toBeVisible();
+  await expect(heading(page, 'Flight details received')).toBeVisible();
   expect(api.requests).toHaveLength(1);
 });
 
@@ -131,7 +132,7 @@ test("a second guest in the same tab sees none of the first guest's details or r
   await fillForm(page);
   await review(page);
   await confirmButton(page).click();
-  await expect(heading(page, "You're all set")).toBeVisible();
+  await expect(heading(page, 'Flight details received')).toBeVisible();
 
   await signOutButton(page).click();
   await expect(heading(page, 'Share your arrival details')).toBeVisible();
@@ -334,12 +335,12 @@ test('Back while sending changes nothing; after success, Back and Forward never 
   await page.goBack();
   await expect(page.getByRole('button', { name: 'Sending…' })).toBeVisible();
   await api.release(200, 'true');
-  await expect(heading(page, "You're all set")).toBeVisible();
+  await expect(heading(page, 'Flight details received')).toBeVisible();
 
   await page.goForward();
-  await expect(heading(page, "You're all set")).toBeVisible();
+  await expect(heading(page, 'Flight details received')).toBeVisible();
   await page.goBack();
-  await expect(heading(page, "You're all set")).toBeVisible();
+  await expect(heading(page, 'Flight details received')).toBeVisible();
   await expect(confirmButton(page)).toHaveCount(0);
   expect(api.requests).toHaveLength(1);
 });

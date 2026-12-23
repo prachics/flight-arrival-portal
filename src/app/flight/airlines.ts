@@ -104,8 +104,13 @@ for (const airline of AIRLINES)
  * of "American" than Aeroméxico. Anything else is undefined, and is sent as typed.
  */
 export function listedAirlineName(value: string): string | undefined {
+  return airlineByName(value)?.name;
+}
+
+/** The listed airline typed by its name or an alias; a code ("am", "dl") is too ambiguous. */
+export function airlineByName(value: string): Airline | undefined {
   const key = airlineKey(value);
-  return key ? BY_NAME.get(key)?.name : undefined;
+  return key ? BY_NAME.get(key) : undefined;
 }
 
 /** The listed airline a guest typed (by name, alias or code), or undefined for anything else. */
