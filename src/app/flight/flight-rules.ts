@@ -26,9 +26,19 @@ export interface FieldMessage {
 export const LIMITS = { airline: 100, flightNumber: 10, comments: 1000, counterFrom: 900 };
 export const LARGE_GROUP = 10;
 
-/** Trim, upper-case and collapse runs of whitespace. Hyphens, single spaces and leading zeros stay. */
+/**
+ * A label copied from a booking: "Flight", "Flight number" or "Flight no.", then an optional "#" or
+ * ":". "NO" counts only with a "." or a following "#" or ":", because NO is also an airline code
+ * ("Flight NO 123"). Stripped only when something follows, so "FLIGHT" alone is still refused.
+ */
+const FLIGHT_LABEL = /^FLIGHT(?: ?(?:NUMBER|NO\.|NO(?= ?[#:])))? ?[#:]? ?(?=\S)/;
+
+/**
+ * Trim, upper-case, collapse runs of whitespace and drop a leading "Flight" label. Hyphens, single
+ * spaces and leading zeros stay.
+ */
 export function normalizeFlightNumber(value: string): string {
-  return value.trim().toUpperCase().replace(/\s+/g, ' ');
+  return value.trim().toUpperCase().replace(/\s+/g, ' ').replace(FLIGHT_LABEL, '');
 }
 
 /** Some browsers can report seconds ("14:30:00"); the contract value is "HH:mm". */

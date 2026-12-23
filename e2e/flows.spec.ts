@@ -9,6 +9,7 @@ import {
   review,
   signIn,
   signOutButton,
+  summarySpare,
   test,
 } from './fixtures';
 
@@ -164,4 +165,95 @@ test('airline suggestions: an exact code first, then pick with the keyboard with
   await expect(airline).toBeFocused();
   await expect(heading(page, 'Your arrival flight')).toBeVisible(); // Enter did not submit the form
   await expect(page.getByRole('heading', { name: 'There is a problem' })).toHaveCount(0);
+});
+
+test('airline suggestions: a highlighted suggestion is never picked without an arrow key', async ({
+  page,
+  guest,
+}) => {
+  await signIn(page, guest);
+  const airline = page.getByLabel('Airline', { exact: true });
+  const list = page.getByRole('listbox', { name: 'Airline suggestions' });
+  await airline.pressSequentially('am');
+  await expect(list.getByRole('option').first()).toHaveText('Aeroméxico, code AM'); // code match kept
+  await expect(airline).not.toHaveAttribute('aria-activedescendant');
+
+  await airline.press('Enter'); // nothing chosen: the list closes, the text stays
+  await expect(list).toHaveCount(0);
+  await expect(airline).toHaveValue('am');
+  await expect(page.getByRole('heading', { name: 'There is a problem' })).toHaveCount(0);
+
+  await airline.pressSequentially('e'); // "ame": American Airlines only
+  await airline.press('ArrowDown');
+  await expect(airline).toHaveAttribute('aria-activedescendant', /.+/);
+  await airline.press('Enter');
+  await expect(airline).toHaveValue('American Airlines');
+});
+
+test('typing the moment sign-in appears after sign-out is kept, not cleared', async ({
+  page,
+  guest,
+}) => {
+  await signIn(page, guest);
+  await signOutButton(page).click();
+  await expect(heading(page, 'Welcome! Let us know when you arrive')).toBeVisible();
+  // At once, as fast automation or a password manager's autofill would: no wait for the page.
+  await page.getByLabel('Email').pressSequentially(guest.email);
+  await page.getByLabel('Password', { exact: true }).pressSequentially(guest.password);
+  await page.keyboard.press('Enter');
+  await expect(heading(page, 'Your arrival flight')).toBeVisible();
+});
+
+test('after sign-in, focus starts on the page heading', async ({ page, guest }) => {
+  await signIn(page, guest);
+  await expect(heading(page, 'Your arrival flight')).toBeFocused();
+});
+
+test('fixing errors does not move the fields, and no fixed error stays on screen', async ({
+  page,
+  guest,
+}) => {
+  await signIn(page, guest);
+  await page.getByRole('button', { name: 'Continue' }).click();
+  const top = (label: string) =>
+    page.getByLabel(label, { exact: true }).evaluate((el) => el.getBoundingClientRect().top);
+  const values = details();
+  const fixes = [
+    ['Enter the airline', 'Airline', values.airline],
+    ['Enter your flight number', 'Flight number', 'Flight DL 123'], // the label is dropped
+    ['Enter your arrival date', 'Arrival date', values.arrivalDate],
+    ['Enter your arrival time', 'Arrival time', values.arrivalTime],
+    ['Enter the number of people', 'Number of people', values.numOfGuests],
+  ] as const;
+  for (const [message, label, value] of fixes) {
+    await page.getByRole('link', { name: message }).click();
+    const before = await top(label);
+    await page.getByLabel(label, { exact: true }).fill(value);
+    if (label === 'Airline') await page.keyboard.press('Escape');
+    await expect(page.getByRole('link', { name: message })).toHaveCount(0); // gone at once
+    expect(Math.abs((await top(label)) - before), label).toBeLessThan(1);
+  }
+  await expect(page.getByRole('heading', { name: 'There is a problem' })).toHaveCount(0);
+  await expect(page.getByText('Select Continue to check your details.')).toBeVisible();
+  expect(await summarySpare(page), 'held space given back').toBe(0); // scrolled: done in place
+  await review(page);
+  await expect(page.getByRole('definition').filter({ hasText: /^DL 123$/ })).toBeVisible();
+});
+
+test('the last error fixed near the top keeps the space blank, so that field does not move', async ({
+  page,
+  guest,
+}) => {
+  await signIn(page, guest);
+  await fillForm(page);
+  await page.getByLabel('Airline', { exact: true }).fill('');
+  await page.getByRole('button', { name: 'Continue' }).click(); // only the airline is missing
+  await page.getByRole('link', { name: 'Enter the airline' }).click();
+  const airline = page.getByLabel('Airline', { exact: true });
+  const before = await airline.evaluate((el) => el.getBoundingClientRect().top);
+  await airline.fill(details().airline);
+  await page.keyboard.press('Escape');
+  await expect(page.getByText('Select Continue to check your details.')).toBeVisible();
+  expect(await airline.evaluate((el) => el.getBoundingClientRect().top)).toBeCloseTo(before, 0);
+  expect(await summarySpare(page), 'held space kept').toBeGreaterThan(0);
 });

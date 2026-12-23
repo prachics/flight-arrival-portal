@@ -33,6 +33,8 @@
   }
 
   <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+    <!-- Before the fields, and shown with errors too: it says which details to enter. -->
+    <p class="small before-fields">Use the email and password you were given.</p>
     <div class="field">
       <label for="email">Email</label>
       <input
@@ -100,7 +102,6 @@
         Sign in
       }
     </button>
-    <p class="small after-button">Use the email and password you were given.</p>
   </form>
 </div>
 

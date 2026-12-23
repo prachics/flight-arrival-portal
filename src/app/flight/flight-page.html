@@ -3,7 +3,7 @@
 
 @if (step() === 'form') {
   <div class="with-aside">
-    <div class="card">
+    <div class="card" [style.min-height.px]="heldHeights()?.card" #formCard>
       <ol class="steps" aria-label="Progress">
         <li class="cur" aria-current="step"><span class="dot">1</span>Flight</li>
         <li><span class="dot">2</span>Review</li>
@@ -11,20 +11,35 @@
       </ol>
       <h1 tabindex="-1" #heading>Your arrival flight</h1>
 
-      @if (errors().length) {
-        <div class="alert error" tabindex="-1" aria-labelledby="error-summary-title" #summary>
-          <svg class="i" aria-hidden="true"><use href="#alert" /></svg>
-          <div>
-            <h2 id="error-summary-title">There is a problem</h2>
-            <ul>
-              @for (error of errors(); track error.field) {
-                <li>
-                  <a [href]="'#' + error.field" (click)="focusField($event, error.field)">{{
-                    error.message
-                  }}</a>
-                </li>
-              }
-            </ul>
+      <!-- The space keeps its height (heldHeights), so fixing a field moves nothing; the box fits its text. -->
+      @if (summaryOpen()) {
+        <div class="summary-space" [style.min-height.px]="heldHeights()?.summary">
+          <div
+            class="alert"
+            [class.error]="errors().length"
+            [class.info]="!errors().length"
+            tabindex="-1"
+            [attr.aria-labelledby]="errors().length ? 'error-summary-title' : null"
+            #summary
+          >
+            @if (errors().length) {
+              <svg class="i" aria-hidden="true"><use href="#alert" /></svg>
+              <div>
+                <h2 id="error-summary-title">There is a problem</h2>
+                <ul>
+                  @for (error of errors(); track error.field) {
+                    <li>
+                      <a [href]="'#' + error.field" (click)="focusField($event, error.field)">{{
+                        error.message
+                      }}</a>
+                    </li>
+                  }
+                </ul>
+              </div>
+            } @else {
+              <svg class="i" aria-hidden="true"><use href="#check" /></svg>
+              <p>Select Continue to check your details.</p>
+            }
           </div>
         </div>
       }
@@ -44,9 +59,7 @@
         <div class="row2">
           <div class="field">
             <label for="airline">Airline</label>
-            <p class="hint" id="airline-hint">
-              Start typing to see suggestions. Not listed? Just type the airline name.
-            </p>
+            <p class="hint" id="airline-hint">Not listed? Type the full airline name.</p>
             <!-- Angular Aria combobox. It writes the input's value, so the form control is bound one
                  way in and updated from its output, never through formControlName as well. -->
             <div class="combo">
@@ -75,7 +88,10 @@
                   focusMode="activedescendant"
                   selectionMode="explicit"
                   [tabindex]="-1"
-                  [activeDescendant]="airlineList.activeDescendant()"
+                  [class.navigated]="airlineNavigated()"
+                  [activeDescendant]="
+                    airlineNavigated() ? airlineList.activeDescendant() : undefined
+                  "
                   [(value)]="airlineSelected"
                   (click)="commitAirline()"
                   (keydown.enter)="commitAirline()"
@@ -173,8 +189,7 @@
           <div class="field">
             <label for="arrivalTime">Arrival time</label>
             <p class="hint" id="arrivalTime-hint">
-              The scheduled arrival time on your booking, in local time at the airport where you
-              land
+              The scheduled time on your booking, in local time where you land
             </p>
             <input
               id="arrivalTime"
@@ -263,12 +278,6 @@
     <ul>
       <li>Your airline booking confirmation email or app.</li>
       <li>The flight number is the airline code and a number, like AA1234.</li>
-      <li>Use your <b>last</b> flight if you have a connection.</li>
-      <li>On an overnight flight, use the date you <b>land</b>.</li>
-      <li>
-        Arrival time is the <b>scheduled</b> arrival time on your booking, in <b>local time</b> at
-        the airport where you land.
-      </li>
     </ul>
     <p><b>Need help?</b> Contact your vacation representative.</p>
   </ng-template>

@@ -182,6 +182,27 @@ describe('normalizing', () => {
     expect(normalizeFlightNumber('u2\t2451')).toBe('U2 2451');
   });
 
+  it('flight number: drops a leading "Flight" label copied from a booking, and nothing else', () => {
+    expect(normalizeFlightNumber('Flight 1234')).toBe('1234');
+    expect(normalizeFlightNumber('flight  DL 123')).toBe('DL 123');
+    expect(normalizeFlightNumber('Flight number: AA1234')).toBe('AA1234');
+    expect(normalizeFlightNumber('Flight No. 88')).toBe('88');
+    expect(normalizeFlightNumber('Flight no: 88')).toBe('88');
+    expect(normalizeFlightNumber('Flight #UA 9')).toBe('UA 9');
+    expect(normalizeFlightNumber('FlightDL123')).toBe('DL123');
+    // NO is also an airline code: kept unless written as a label ("No." or "No:")
+    expect(normalizeFlightNumber('Flight NO 123')).toBe('NO 123');
+    expect(normalizeFlightNumber('Flight')).toBe('FLIGHT'); // nothing follows: still refused
+    expect(normalizeFlightNumber('DL FLIGHT 1')).toBe('DL FLIGHT 1'); // only a leading label
+  });
+
+  it('"Flight 1234" is accepted: the label no longer counts towards the 10-character limit', () => {
+    expect(errorsFor({ flightNumber: 'Flight 1234' })).toEqual([]);
+    expect(errorsFor({ flightNumber: 'Flight' })).toEqual([
+      'Flight number must include at least one number',
+    ]);
+  });
+
   it('time: drops seconds, leaves other values alone', () => {
     expect(normalizeTime('14:30:15')).toBe('14:30');
     expect(normalizeTime('14:30')).toBe('14:30');

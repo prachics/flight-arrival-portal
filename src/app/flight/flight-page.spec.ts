@@ -93,7 +93,16 @@ describe('FlightPage', () => {
     ).toBeTruthy();
     // same content as the wide-screen side panel
     expect(guide.querySelector('ul')!.textContent).toBe(el.querySelector('aside ul')!.textContent);
-    expect(guide.textContent).toContain('scheduled arrival time on your booking');
+    // Only where to find the details: each rule is stated once, beside its field
+    expect(guide.textContent).toContain('booking confirmation email or app');
+    for (const rule of ['connection', 'overnight', 'local time', 'scheduled'])
+      expect(guide.textContent, rule).not.toContain(rule);
+  });
+
+  it('starts at the heading: arriving from sign-in, focus is not left on the page body', async () => {
+    await settle();
+    expect(document.activeElement).toBe(heading());
+    expect(heading().textContent).toBe('Your arrival flight');
   });
 
   it('empty date and time controls are marked empty until the form has a value (Safari shows nothing then)', async () => {
@@ -111,7 +120,7 @@ describe('FlightPage', () => {
 
   it('arrival time hint asks for the scheduled time in destination local time', () => {
     expect(el.querySelector('#arrivalTime-hint')!.textContent!.replace(/\s+/g, ' ').trim()).toBe(
-      'The scheduled arrival time on your booking, in local time at the airport where you land',
+      'The scheduled time on your booking, in local time where you land',
     );
   });
 
@@ -264,11 +273,74 @@ describe('FlightPage', () => {
         key('ArrowDown');
         await settle();
         const active = el.querySelector('[role=option][data-active=true]')!;
-        expect(active.textContent).toContain('Air India'); // third of Canada, France, India…
+        // The first arrow key highlights the first suggestion, the second moves to the next one
+        expect(active.textContent).toContain('Air France'); // second of Canada, France, India…
         expect(scrolled.at(-1)).toBe(active);
       } finally {
         delete proto.scrollIntoView;
       }
+    });
+
+    describe('manual selection: nothing is picked unless the guest chooses it', () => {
+      const list = () => el.querySelector<HTMLElement>('[role=listbox]')!;
+      const activeOption = () =>
+        el.querySelector(`#${field('airline').getAttribute('aria-activedescendant')}`);
+
+      it('a typed code still lists its airline first ("am" → Aeroméxico, then American)', async () => {
+        type('airline', 'am');
+        await settle();
+        expect(options().slice(0, 2)).toEqual([
+          'Aeroméxico, code AM',
+          'American Airlines, code AA',
+        ]);
+      });
+
+      it('before an arrow key, no suggestion is highlighted or announced', async () => {
+        type('airline', 'am');
+        await settle();
+        expect(field('airline').getAttribute('aria-activedescendant')).toBeNull();
+        expect(list().classList).not.toContain('navigated'); // the CSS shows no highlight
+      });
+
+      it('Enter before an arrow key keeps the typed text, closes the list and does not submit', async () => {
+        let submitted = false;
+        el.querySelector('form')!.addEventListener('submit', () => (submitted = true));
+        type('airline', 'am');
+        await settle();
+        const enter = key('Enter');
+        await settle();
+        expect(enter.defaultPrevented).toBe(true);
+        expect(field('airline').value).toBe('am');
+        expect(field('airline').getAttribute('aria-expanded')).toBe('false');
+        expect(submitted).toBe(false);
+        expect(el.querySelector('[aria-labelledby=error-summary-title]')).toBeNull();
+      });
+
+      it('the first arrow key highlights and announces the first suggestion; Enter then picks it', async () => {
+        type('airline', 'am');
+        await settle();
+        key('ArrowDown');
+        await settle();
+        expect(activeOption()?.textContent).toContain('Aeroméxico');
+        expect(list().classList).toContain('navigated');
+        key('Enter');
+        await settle();
+        expect(field('airline').value).toBe('Aeroméxico');
+      });
+
+      it('typing again hides the highlight until the next arrow key, which starts from the top', async () => {
+        type('airline', 'a');
+        await settle();
+        key('ArrowDown');
+        key('ArrowDown');
+        await settle();
+        type('airline', 'ai');
+        await settle();
+        expect(field('airline').getAttribute('aria-activedescendant')).toBeNull();
+        key('ArrowDown');
+        await settle();
+        expect(activeOption()?.textContent).toContain(options()[0].split(',')[0]);
+      });
     });
 
     it('free text: an unlisted airline shows no list, Enter is not blocked, and review shows it exactly', async () => {
@@ -463,7 +535,7 @@ describe('FlightPage', () => {
       );
     });
 
-    it('when every error is fixed the summary and the "Error:" title prefix go away', async () => {
+    it('when every error is fixed: no error is left on screen, the box says what to do next', async () => {
       continueButton().click();
       await settle();
       expect(title()).toBe(`Error: ${FLIGHT_TITLE}`);
@@ -471,7 +543,95 @@ describe('FlightPage', () => {
       await settle();
       expect(el.querySelector('[aria-labelledby=error-summary-title]')).toBeNull();
       expect(el.querySelectorAll('.err')).toHaveLength(0);
+      expect(el.querySelector('.alert.error')).toBeNull();
+      expect(el.querySelector('.alert.info')!.textContent!.trim()).toBe(
+        'Select Continue to check your details.',
+      );
       expect(title()).toBe(FLIGHT_TITLE);
+    });
+
+    it('the summary and the form card keep their heights while errors are fixed, so nothing moves', async () => {
+      // jsdom has no layout: stand in for the heights measured after Continue
+      const height = vi
+        .spyOn(HTMLElement.prototype, 'offsetHeight', 'get')
+        .mockImplementation(function (this: HTMLElement) {
+          return this.classList.contains('card') ? 1200 : 180;
+        });
+      try {
+        continueButton().click();
+        await settle();
+        const box = () => el.querySelector<HTMLElement>('.summary-space')!;
+        const card = () => el.querySelector<HTMLElement>('.card')!;
+        expect(box().style.minHeight).toBe('180px');
+        expect(card().style.minHeight).toBe('1200px');
+        type('airline', 'Delta Air Lines');
+        await settle();
+        expect(summaryLinks()).not.toContain('Enter the airline');
+        expect(errorText('airline')).toBeNull();
+        expect(box().style.minHeight).toBe('180px');
+        expect(card().style.minHeight).toBe('1200px');
+      } finally {
+        height.mockRestore();
+      }
+    });
+
+    describe('every error fixed: the held summary space', () => {
+      let scrollY: ReturnType<typeof vi.spyOn>;
+      let scrollBy: ReturnType<typeof vi.spyOn>;
+      beforeEach(async () => {
+        // jsdom has no layout: summary 180 px, and the field 126 px higher once the space goes
+        vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(180);
+        const space = () => el.querySelector<HTMLElement>('.summary-space');
+        vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(
+          () => ({ top: space()?.style.minHeight ? 300 : 174 }) as DOMRect,
+        );
+        scrollY = vi.spyOn(window, 'scrollY', 'get');
+        scrollBy = vi.spyOn(window, 'scrollBy').mockImplementation(() => undefined);
+        continueButton().click();
+        await settle();
+      });
+      afterEach(() => vi.restoreAllMocks());
+      const space = () => el.querySelector<HTMLElement>('.summary-space')!;
+      const fixLast = async () => {
+        fillValid();
+        field('numOfGuests').focus();
+        await settle();
+      };
+
+      it('is given back when the page can scroll up by as much, keeping the field in place', async () => {
+        scrollY.mockReturnValue(500);
+        await fixLast();
+        expect(scrollBy).toHaveBeenCalledExactlyOnceWith(0, -126);
+        expect(space().style.minHeight).toBe('0px');
+        expect(el.querySelector('.alert.info')).not.toBeNull();
+      });
+
+      it('stays, blank, until the next Continue when the page cannot scroll that far', async () => {
+        scrollY.mockReturnValue(100);
+        await fixLast();
+        expect(scrollBy).not.toHaveBeenCalled();
+        expect(space().style.minHeight).toBe('180px');
+      });
+
+      it('is not touched while any error is left', async () => {
+        scrollY.mockReturnValue(500);
+        type('airline', 'Delta Air Lines');
+        await settle();
+        expect(scrollBy).not.toHaveBeenCalled();
+        expect(space().style.minHeight).toBe('180px');
+      });
+    });
+
+    it('the next Continue measures the summary again, and a valid Continue closes it', async () => {
+      continueButton().click();
+      await settle();
+      fillValid();
+      continueButton().click();
+      await settle();
+      expect(heading().textContent).toBe('Check your details');
+      button('Edit details').click();
+      await settle();
+      expect(el.querySelector('.alert')).toBeNull();
     });
   });
 

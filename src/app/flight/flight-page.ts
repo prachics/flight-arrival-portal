@@ -45,8 +45,10 @@ function fitBelow(list: HTMLElement, input: HTMLElement): void {
   list.style.maxHeight = `${Math.round(Math.min(264, Math.max(140, room)))}px`;
 }
 
-export const FLIGHT_TITLE = 'Your arrival flight – Flight Arrival Details';
-export const REVIEW_TITLE = 'Check your details – Flight Arrival Details';
+/** Page title: what this screen is, then the site name. */
+const pageTitle = (screen: string) => `${screen} – Flight Arrival Details`;
+export const FLIGHT_TITLE = pageTitle('Your arrival flight');
+export const REVIEW_TITLE = pageTitle('Check your details');
 export const SENDING_TEXT = 'Sending your details. Please keep this page open.';
 
 /** Form and review, then one screen per outcome. "Submitting" is review while a request is in flight. */
@@ -65,26 +67,17 @@ export type Screen =
 const TITLES: Record<Screen, string> = {
   form: FLIGHT_TITLE,
   review: REVIEW_TITLE,
-  success: "You're all set – Flight Arrival Details",
-  already: 'Already submitted – Flight Arrival Details',
-  uncertain: 'Not confirmed – Flight Arrival Details',
-  rejected: 'Not accepted – Flight Arrival Details',
-  failed: 'Not completed – Flight Arrival Details',
-  offline: 'Offline – Flight Arrival Details',
-  'no-token': 'Service problem – Flight Arrival Details',
-  refused: 'Service problem – Flight Arrival Details',
+  success: pageTitle("You're all set"),
+  already: pageTitle('Already submitted'),
+  uncertain: pageTitle('Not confirmed'),
+  rejected: pageTitle('Not accepted'),
+  failed: pageTitle('Not completed'),
+  offline: pageTitle('Offline'),
+  'no-token': pageTitle('Service problem'),
+  refused: pageTitle('Service problem'),
 };
 /** Screens without progress steps: success states, and service problems (a system state, not a step). */
 const NO_STEPS: Screen[] = ['success', 'already', 'no-token', 'refused'];
-
-const HINTS: Partial<Record<FlightField, string>> = {
-  airline: 'airline-hint',
-  flightNumber: 'flightNumber-hint',
-  arrivalDate: 'arrivalDate-hint',
-  arrivalTime: 'arrivalTime-hint',
-  numOfGuests: 'numOfGuests-hint',
-  comments: 'comments-hint',
-};
 
 @Component({
   selector: 'app-flight-page',
@@ -135,11 +128,26 @@ export class FlightPage {
   private readonly airlineList = viewChild(Listbox);
   protected readonly airlineSelected = signal<string[]>([]);
   /**
+   * Manual selection: the listbox always makes its first suggestion active, so until the guest
+   * presses an arrow key nothing is highlighted or announced, and Enter only closes the list.
+   * Otherwise "am" + Enter would pick Aeroméxico (code AM) without the guest choosing it.
+   */
+  protected readonly airlineNavigated = signal(false);
+  /**
    * Errors on screen. None until the first Continue. After that, a shown error updates or clears
    * as the guest types, and a field that becomes invalid shows its error when the guest leaves it.
    */
   protected readonly errors = signal<FieldMessage[]>([]);
   private attempted = false;
+  /** Open from a Continue with errors until the next Continue, even once every error is fixed. */
+  protected readonly summaryOpen = signal(false);
+  /**
+   * Heights after that Continue, kept until the next one. Fixed errors leave the summary and the
+   * fields, but neither the summary space nor the form card shrinks, so nothing the guest is looking
+   * at moves: not the fields below the summary, and not the page when it is scrolled to the bottom.
+   * The summary space alone is given back early, once every error is fixed (see the constructor).
+   */
+  protected readonly heldHeights = signal<{ summary: number; card: number } | null>(null);
   /** Exactly what will be sent: the review screen shows it and Confirm and send submits it. */
   protected readonly payload = signal<FlightInfoPayload | null>(null);
 
@@ -170,11 +178,19 @@ export class FlightPage {
       this.setScreen('uncertain'); // no details after a refresh: the guest enters them again
     }
 
-    // Nothing to suggest: close, so Enter goes back to submitting the form.
+    // Nothing to suggest: close, so Enter goes back to submitting the form. A closed list starts
+    // again without a highlighted suggestion.
     effect(() => {
       const combobox = this.airlineCombobox();
       if (combobox?.expanded() && !this.airlineMatches().length) combobox.expanded.set(false);
+      if (!combobox?.expanded()) this.airlineNavigated.set(false);
     });
+    // Capture phase: runs before the combobox handles the key (see airlineNavigated).
+    inject<ElementRef<HTMLElement>>(ElementRef).nativeElement.addEventListener(
+      'keydown',
+      (event: KeyboardEvent) => this.onAirlineKeydown(event),
+      true,
+    );
 
     // Keep the open list inside the visible part of the screen, which shrinks when the phone
     // keyboard opens (visualViewport), and refit when that changes.
@@ -190,8 +206,22 @@ export class FlightPage {
 
     // The highlight moves with the arrow keys but focus stays in the input, so scroll it into view.
     afterRenderEffect(() => {
-      const id = this.airlineList()?.activeDescendant();
+      const id = this.airlineNavigated() && this.airlineList()?.activeDescendant();
       if (id) document.getElementById(id)?.scrollIntoView?.({ block: 'nearest' });
+    });
+
+    // Every error fixed: give the held summary space back now if the page can scroll up by as much,
+    // so the field being fixed stays put on screen (Safari has no scroll anchoring to do it).
+    // Otherwise the space waits, blank, for the next Continue.
+    afterRenderEffect(() => {
+      const held = this.heldHeights();
+      const space = this.summary()?.nativeElement.parentElement;
+      if (this.errors().length || !held?.summary || !space || scrollY < held.summary) return;
+      const field = document.activeElement!;
+      const top = field.getBoundingClientRect().top;
+      space.style.minHeight = ''; // now, not at the next render, so no frame shows the field moved
+      scrollBy(0, field.getBoundingClientRect().top - top);
+      this.heldHeights.set({ ...held, summary: 0 });
     });
 
     // Signed out (or another user) at any time, including while sending: leave this guest's page.
@@ -199,14 +229,39 @@ export class FlightPage {
       if (this.auth.uid() !== this.uid)
         void this.router.navigateByUrl('/sign-in', { replaceUrl: true });
     });
+
+    // Arriving from sign-in (or a reload), focus would stay on the page body: start at the heading,
+    // as every later step does, so screen readers announce the new page.
+    afterNextRender(() => this.heading()?.nativeElement.focus());
   }
 
   private readonly summary = viewChild<ElementRef<HTMLElement>>('summary');
+  private readonly formCard = viewChild<ElementRef<HTMLElement>>('formCard');
   private readonly heading = viewChild<ElementRef<HTMLElement>>('heading');
 
   /** Typing in the Airline input (the combobox reports it); free text is kept as typed. */
   protected onAirlineInput(value: string): void {
     this.form.controls.airline.setValue(value);
+    this.airlineNavigated.set(false); // a new list: nothing highlighted until an arrow key
+  }
+
+  private onAirlineKeydown(event: KeyboardEvent): void {
+    const combobox = this.airlineCombobox();
+    if ((event.target as HTMLElement).id !== 'airline' || !combobox?.expanded()) return;
+    if (this.airlineNavigated()) return; // the combobox handles every key from here
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      // The first arrow key highlights the first suggestion instead of moving past it.
+      event.preventDefault();
+      event.stopPropagation();
+      this.airlineList()?.gotoFirst();
+      this.airlineNavigated.set(true);
+    } else if (event.key === 'Enter') {
+      event.preventDefault(); // nothing chosen: close the list, keep the typed text, don't submit
+      event.stopPropagation();
+      combobox.expanded.set(false);
+    } else if (['Home', 'End', 'PageUp', 'PageDown'].includes(event.key)) {
+      event.stopPropagation(); // they move the text cursor, not a highlight the guest can't see
+    }
   }
 
   /** A suggestion picked with Enter, a click or a tap: fill in the full name and close. */
@@ -215,7 +270,7 @@ export class FlightPage {
     if (!name) return; // e.g. a click on the list's scrollbar
     this.form.controls.airline.setValue(name);
     this.airlineSelected.set([]);
-    this.airlineCombobox()?.expanded.set(false);
+    this.airlineCombobox()?.expanded.set(false); // which also clears airlineNavigated
     document.getElementById('airline')?.focus();
   }
 
@@ -239,7 +294,7 @@ export class FlightPage {
 
   protected describedBy(field: FlightField): string | null {
     const ids = [
-      HINTS[field],
+      `${field}-hint`, // every field has a hint
       (field === 'airline' || field === 'flightNumber') && this.pairWarning() && 'match-warning',
       this.errorFor(field) && `${field}-error`,
       this.warningFor(field) && `${field}-warning`,
@@ -285,9 +340,20 @@ export class FlightPage {
     this.form.markAllAsTouched();
     this.errors.set(flightErrors(value));
 
+    this.summaryOpen.set(this.errors().length > 0);
     if (this.errors().length) {
       this.title.setTitle(`Error: ${FLIGHT_TITLE}`);
-      this.focusAfterRender(() => this.summary());
+      this.heldHeights.set(null); // measure the new errors at their natural height
+      afterNextRender(
+        () => {
+          const summary = this.summary()?.nativeElement;
+          const card = this.formCard()?.nativeElement;
+          if (summary?.offsetHeight && card?.offsetHeight)
+            this.heldHeights.set({ summary: summary.offsetHeight, card: card.offsetHeight });
+          summary?.focus();
+        },
+        { injector: this.injector },
+      );
       return;
     }
     this.payload.set(toPayload(value));
@@ -343,13 +409,8 @@ export class FlightPage {
     if (this.submission.inFlight()) event.preventDefault();
   }
 
-  protected formatDate(value: string): string {
-    return formatArrivalDate(value);
-  }
-
-  protected formatTime(value: string): string {
-    return formatArrivalTime(value);
-  }
+  protected readonly formatDate = formatArrivalDate;
+  protected readonly formatTime = formatArrivalTime;
 
   /** Switch screens, set the tab title and move focus to the new heading so it is announced. */
   private show(screen: Screen): void {
@@ -369,10 +430,6 @@ export class FlightPage {
   private setScreen(screen: Screen): void {
     this.step.set(screen);
     this.title.setTitle(TITLES[screen]);
-  }
-
-  private focusAfterRender(target: () => ElementRef<HTMLElement> | undefined): void {
-    afterNextRender(() => target()?.nativeElement.focus(), { injector: this.injector });
   }
 }
 

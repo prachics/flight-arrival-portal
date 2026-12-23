@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, inject } from '@angular/core';
 import { Router, RouterOutlet } from '@angular/router';
 import { environment } from '../environments/environment';
 import { AuthService } from './auth/auth.service';
@@ -13,6 +13,11 @@ export class App {
   protected readonly auth = inject(AuthService);
   protected readonly submission = inject(FlightSubmission);
   private readonly router = inject(Router);
+  /**
+   * Zoneless change detection would first run a frame after a page is inserted. Until then its
+   * inputs are on screen but not yet linked to the form, so early typing or autofill is lost.
+   */
+  protected readonly cdr = inject(ChangeDetectorRef);
   /** Empty in production, so the banner text is not even in the production bundle. */
   protected readonly demoBanner = environment.demoBanner;
 

@@ -149,3 +149,11 @@ export async function review(page: Page): Promise<void> {
 export const confirmButton = (page: Page) => page.getByRole('button', { name: 'Confirm and send' });
 export const signOutButton = (page: Page) =>
   page.getByRole('banner').getByRole('button', { name: 'Sign out' });
+
+/** Blank height held below the summary box: 0 once given back. */
+export const summarySpare = (page: Page) =>
+  page
+    .locator('.summary-space')
+    .evaluate(
+      (space) => space.offsetHeight - space.querySelector<HTMLElement>('.alert')!.offsetHeight,
+    );

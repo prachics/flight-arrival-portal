@@ -40,6 +40,17 @@ describe('SignIn', () => {
     await fixture.whenStable();
   });
 
+  it('says which details to use before the fields, also while errors are shown', async () => {
+    const hint = () =>
+      [...el.querySelectorAll('p')].find((p) => p.textContent?.includes('you were given'))!;
+    const before = (node: Node) =>
+      !!(node.compareDocumentPosition(input('email')) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(hint().textContent!.trim()).toBe('Use the email and password you were given.');
+    expect(before(hint())).toBe(true);
+    await submit(); // empty: the error summary replaces the introduction
+    expect(before(hint())).toBe(true);
+  });
+
   it('empty submit: lists both errors, focuses the summary, prefixes the title, sends nothing', async () => {
     await submit();
 

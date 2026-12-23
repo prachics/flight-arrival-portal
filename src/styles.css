@@ -150,8 +150,8 @@ h1 {
 .help {
   margin-top: 8px;
 }
-.after-button {
-  margin-top: 16px;
+.before-fields {
+  margin-bottom: 16px;
 }
 
 /* ---- fields ---- */
@@ -319,6 +319,13 @@ input[type='time'].input {
   padding: 14px;
   font-size: 16px;
   border-radius: 8px;
+}
+/* Holds the flight error summary's height; the box inside fits its text. */
+.summary-space {
+  margin-bottom: 20px;
+}
+.summary-space > .alert {
+  margin: 0;
 }
 .alert.error {
   color: var(--error-text);
@@ -792,15 +799,16 @@ textarea.input {
   font-weight: 600;
   color: var(--muted);
 }
+/* The active option is shown only once the guest uses the arrow keys (manual selection). */
 .combo-option:hover,
-.combo-option[data-active='true'] {
+.navigated .combo-option[data-active='true'] {
   background: var(--green-50);
 }
-.combo-option[data-active='true'] {
+.navigated .combo-option[data-active='true'] {
   box-shadow: inset 3px 0 0 var(--focus);
 }
 @media (forced-colors: active) {
-  .combo-option[data-active='true'] {
+  .navigated .combo-option[data-active='true'] {
     outline: 2px solid Highlight;
     outline-offset: -2px;
   }
