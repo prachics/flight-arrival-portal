@@ -16,8 +16,18 @@ export default defineConfig({
     screenshot: 'only-on-failure',
   },
   projects: [
-    { name: 'desktop', use: { ...devices['Desktop Chrome'] }, testIgnore: /mobile\.spec\.ts/ },
+    {
+      name: 'desktop',
+      use: { ...devices['Desktop Chrome'] },
+      testIgnore: /(mobile|mock)\.spec\.ts/,
+    },
     { name: 'mobile', use: { ...devices['Pixel 7'] }, testMatch: /mobile\.spec\.ts/ },
+    // The uat mock (`?mock=` scenarios) on the Auth Emulator: the build reviewers test failures with.
+    {
+      name: 'mock',
+      use: { ...devices['Desktop Chrome'], baseURL: 'http://localhost:4301' },
+      testMatch: /mock\.spec\.ts/,
+    },
   ],
   webServer: [
     {
@@ -29,6 +39,12 @@ export default defineConfig({
     {
       command: 'npx ng serve --configuration e2e --port 4300',
       url: 'http://localhost:4300',
+      reuseExistingServer: !CI,
+      timeout: 180_000,
+    },
+    {
+      command: 'npx ng serve --configuration e2e-mock --port 4301',
+      url: 'http://localhost:4301',
       reuseExistingServer: !CI,
       timeout: 180_000,
     },

@@ -180,6 +180,11 @@ describe('FlightPage', () => {
     expect(document.activeElement).toBe(field('flightNumber'));
     expect(el.querySelector('#flightNumber-warning')).toBeNull();
 
+    type('airline', 'am'); // a code, or the start of "American": too ambiguous to offer one
+    type('flightNumber', '1234');
+    await settle();
+    expect(el.querySelector('#flightNumber-warning')!.textContent).not.toContain('Use');
+
     type('airline', 'Synthetic Charter Air'); // unlisted: the warning, no offer
     type('flightNumber', '1234');
     await settle();
@@ -796,6 +801,16 @@ describe('FlightPage', () => {
       expect(document.activeElement).toBe(heading());
       expect(title()).toBe(FLIGHT_TITLE);
       expect(field('flightNumber').value).toBe(' aa  1234 ');
+    });
+
+    it('keeps other query parameters (uat ?mock=) on review and after Back', async () => {
+      await TestBed.inject(Router).navigateByUrl('/?mock=reject');
+      await toReview();
+      expect(location().path()).toBe('/?mock=reject&step=review');
+      location().back();
+      await settle();
+      expect(location().path()).toBe('/?mock=reject');
+      expect(heading().textContent).toBe('Your arrival flight');
     });
 
     it('Forward shows review again from the current values', async () => {
