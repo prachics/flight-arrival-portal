@@ -2,6 +2,8 @@
 
 ## Automated
 
+**Totals on 2026-12-23:** 265 unit and component tests, 27 browser tests (desktop, phone and mock projects), lint clean.
+
 `npm run test:ci` runs the unit and component tests (Vitest, jsdom). Firebase is replaced by an in-memory fake, and no test contacts Firebase or the assessment API. CI runs them on every pull request.
 
 ### Sign-in and protected route
@@ -219,6 +221,32 @@ Built from the approved mockups, one stage per commit. Copy changes are in `docs
 **Found by the layout tests in V3:** with the summary above the help card, Chrome's scroll anchoring picked a summary line as its reference; when a fixed error left the list, Chrome scrolled the page 24 px to follow the lines below it. Fixed with `overflow-anchor: none` on the summary space.
 
 **Found in the V4 screenshots:** the phone progress bar read "Step 1 of 3" on review. CSS counters skip hidden steps, so the count never passed 1; each step now has its own label.
+
+### Data quality and audit fixes
+
+| Test                                                                                                                                                   | Where                                           |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------- |
+| Arrival dates before yesterday are refused; yesterday only warns                                                                                       | `flight-rules.spec.ts`, `flight-page.spec.ts`   |
+| A listed airline typed by name or alias is sent, and shown, by its listed name; codes and unlisted names as typed                                      | `flight-payload.spec.ts`, `flight-page.spec.ts` |
+| "Use DL1234" is offered only for a number-only flight with an airline typed by name; not for a code such as "am"                                       | `flight-page.spec.ts`                           |
+| `?mock=` stays in the address on review, Back and Forward, and after a reload on review                                                                | `flight-page.spec.ts`, `e2e/mock.spec.ts`       |
+| Browser, `mock` project (uat mock on the Auth Emulator): the full `?mock=reject` flow, rejection twice with Edit in between, and the demo success line | `e2e/mock.spec.ts`                              |
+| The production-like build shows no demo text on success                                                                                                | `e2e/flows.spec.ts`                             |
+| Service-problem screens show the details and Copy flight summary                                                                                       | `flight-page-outcomes.spec.ts`                  |
+
+The `mock` browser tests fail on the earlier code, where opening review dropped `?mock=` and every scenario looked like success.
+
+## Live verification (Issue 8)
+
+Performed 2026-12-23 by Prachi Saibewar, Chrome, a local production build (`ng serve --configuration production`, token in the gitignored local file, removed afterwards).
+
+| Check                                          | Result                                                                                                                           |
+| ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| First attempts with the token file still empty | "Submissions aren't available right now"; no request to the API (the empty-token guard)                                          |
+| One submission with synthetic flight details   | CORS preflight, then one POST with the `token` and `candidate` headers; HTTP 200, `application/json; charset=utf-8`, body `true` |
+| Live submissions in total                      | 1                                                                                                                                |
+
+Not verified: the API's rejection or error responses (not provoked on purpose).
 
 ## Manual acceptance: sign-in (UAT preview)
 
