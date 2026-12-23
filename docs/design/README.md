@@ -8,7 +8,7 @@ This file is the single source for design rules, response handling and guest-fac
 
 - **Calm and plain.** Guests may be older or non-technical. Use short sentences, say what to do next, and avoid jargon.
 - **Honest outcomes.** Never show success unless it is confirmed. When we don't know, say so.
-- **Prevent mistakes, don't block.** Hard validation covers format only. Plausibility checks are soft warnings.
+- **Prevent mistakes, don't block.** Hard validation covers format, plus refusing dates before yesterday. Other plausibility checks are soft warnings.
 - **Minimal data.** Collect only what the API contract needs. Store no flight details in the browser.
 
 ## Branding
@@ -128,7 +128,7 @@ One request at a time: submit and Sign out are disabled while it is in flight. N
 | 401, 403                                                                | service problem: request was sent, possibly received | 11 (variant copy) | kept    |
 | 408, 409, 429, any other status, 5xx, network error (status 0), timeout | uncertain                                            | 8                 | kept    |
 
-- Success is a 2xx with the JSON body `true`, as observed in the live check on 2026-12-23 ([testing.md](../testing.md#live-verification-issue-8)). The rejection body is expected to be `false`; it was not provoked live. Anything else maps to uncertain, never to success. A body counts only if it parses as the JSON boolean (surrounding whitespace allowed).
+- Success is a 2xx with the JSON body `true`, as observed in the live check on 2026-12-23 from a local production-configured build ([testing.md](../testing.md#live-verification-issue-8)). The rejection body is expected to be `false`; it was not provoked live. Anything else maps to uncertain, never to success. A body counts only if it parses as the JSON boolean (surrounding whitespace allowed).
 - **Conservative by design.** Only the success answer has been observed. A 400/422 does not prove the details were rejected, and a 401/403 does not prove nothing was processed. No outcome that follows a sent request says "nothing was sent" or "nothing was saved".
 - If the guest signs out, or a different user signs in, while a request is in flight, the answer is discarded: nothing is saved and no outcome is shown, and the page returns to sign-in.
 - Firebase session expiry is handled by the route guard and the auth-state listener before a request is sent. It is never inferred from the API's status code, because the API does not see the Firebase session.
@@ -163,7 +163,7 @@ One request at a time: submit and Sign out are disabled while it is in flight. N
   - Online, the first time: one automatic reload to the same address, which fetches the current files. The sessionStorage key `page-load-reloaded` records it and is removed once the page has loaded. It is not under `fap.`, so sign-out cleanup leaves it alone.
   - Offline, storage blocked (the reload could not be counted), or failing again while that key is set: the **Page didn't load** screen, heading focused, with a manual Reload page button. No automatic reload, so it can never loop.
   - Nothing typed can be lost: the form never appeared. The guest stays signed in (session persistence survives a reload in the same tab).
-- **Client-side protection is not idempotency.** The marker, the single in-flight request and the disabled buttons only prevent accidental resubmission in this tab. A new tab, another device, or signing out and back in can send the same details again. Only the server can deduplicate, and the assessment API offers no idempotency key, so none is added.
+- **Client-side protection is not idempotency.** The marker, the single in-flight request and the disabled buttons only reduce accidental resubmission in this tab. A new tab, another device, or signing out and back in can send the same details again. Only the server can deduplicate, and the assessment API offers no idempotency key, so none is added.
 
 ## Representative contact
 

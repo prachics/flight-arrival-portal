@@ -89,22 +89,22 @@ Port 4301 serves the `e2e-mock` build: the uat settings on the Auth Emulator, so
 ## Trust boundaries
 
 - **The browser is untrusted.** All app code, the token and the route guards can be read and changed by anyone using the site. Validation in the browser helps guests; it enforces nothing at the API.
-- **Firebase Authentication** checks credentials and keeps the session. Sign-up is disabled at the project level, and the browser API key only works from the approved sites (production, the UAT preview and `localhost:4200`) and for the two sign-in APIs.
+- **Firebase Authentication** checks credentials and keeps the session. Sign-up is disabled at the project level, and the browser API key is restricted to the approved sites (production, the UAT preview and `localhost:4200`) and the two sign-in APIs. A website restriction checks the `Referer` header, so it stops other websites, not a script that sets the header.
 - **Firebase Hosting** serves static files with security headers. It runs no code.
-- **The assessment API** accepts any request that carries the token, from any origin (`Access-Control-Allow-Origin: *`). Its contract has no guest or reservation identifier, so it cannot tell which signed-in guest sent a submission.
+- **The assessment API** is outside this app. Observed: its CORS answers allow any origin (`Access-Control-Allow-Origin: *`), and the one live submission, with the `token` and `candidate` headers, returned 200 `true`. Not verified: how it authorizes requests. The supplied contract has no guest or reservation identifier, so nothing in the request links a submission to the signed-in guest; whether the backend associates submissions in another way is not documented.
 
 Details and limits: [security.md](security.md).
 
 ## Data lifecycle
 
-| Data                                                                         | Where                           | Kept until                                                    |
-| ---------------------------------------------------------------------------- | ------------------------------- | ------------------------------------------------------------- |
-| Form entries and the payload under review                                    | Page memory                     | The page closes, the guest signs out or another user signs in |
-| Submission marker `fap.submission`: `{ uid, status, at }`, no flight details | `sessionStorage`, this tab only | Sign-out, another user signing in, or the tab closing         |
-| Sign-in session                                                              | Firebase, in `sessionStorage`   | Sign-out or the tab closing                                   |
-| `page-load-reloaded` (one automatic reload)                                  | `sessionStorage`                | The flight page's code loads                                  |
-| Submitted flight details                                                     | Assessment API                  | Outside this app's control                                    |
-| Guest accounts                                                               | Firebase Authentication         | Removed by the project owner                                  |
+| Data                                                                         | Where                           | Kept until                                                               |
+| ---------------------------------------------------------------------------- | ------------------------------- | ------------------------------------------------------------------------ |
+| Form entries and the payload under review                                    | Page memory                     | The page reloads or closes, the guest signs out or another user signs in |
+| Submission marker `fap.submission`: `{ uid, status, at }`, no flight details | `sessionStorage`, this tab only | Sign-out, another user signing in, or the tab closing                    |
+| Sign-in session                                                              | Firebase, in `sessionStorage`   | Sign-out or the tab closing                                              |
+| `page-load-reloaded` (one automatic reload)                                  | `sessionStorage`                | The flight page's code loads                                             |
+| Submitted flight details                                                     | Assessment API                  | Outside this app's control                                               |
+| Guest accounts                                                               | Firebase Authentication         | Removed by the project owner                                             |
 
 There is no database, analytics or tracking, and the app sets no cookies.
 
@@ -156,7 +156,7 @@ The decision to call the API directly from the browser, and its consequences, is
 | Email link         | Corporate link scanners can consume one-time links, and the reviewer accounts use addresses that cannot receive email.                                   |
 | Custom signed link | Needs custom cryptography and a reservation lookup the assessment does not provide.                                                                      |
 
-**Session persistence:** `browserSessionPersistence`. A sign-in survives a page refresh in the same tab and ends when the tab or window closes. This protects guests on shared or public devices. The cost is that a new tab asks the guest to sign in again. It matches the submission state, which is also stored per tab in `sessionStorage`.
+**Session persistence:** `browserSessionPersistence`. A sign-in survives a page refresh in the same tab and ends when the tab or window closes. This reduces the risk for guests on shared or public devices. The cost is that a new tab asks the guest to sign in again. It matches the submission state, which is also stored per tab in `sessionStorage`.
 
 **Readiness:** Firebase restores a saved session asynchronously. The route guards wait for `authStateReady()` before deciding, so a signed-in guest is never sent to sign-in by mistake, and the app shows "Checking your sign-in…" meanwhile.
 
@@ -164,7 +164,7 @@ The decision to call the API directly from the browser, and its consequences, is
 
 **Error messages:** wrong email, wrong password, unknown and disabled accounts all show the same message, so the screen does not reveal which accounts exist. Email enumeration protection is also on in the Firebase project.
 
-**Limits:** the guards are user-experience controls. The application code is public, and the assessment API does not check the Firebase session (see [security.md](security.md)). There is no self-service password reset; see [design/README.md](design/README.md#sign-in-decisions).
+**Limits:** the guards are user-experience controls. The application code is public, and the assessment API receives no Firebase credential (see [security.md](security.md)). There is no self-service password reset; see [design/README.md](design/README.md#sign-in-decisions).
 
 **Testing seam:** the app talks to Firebase through a small `AuthBackend` interface (`src/app/auth/auth-backend.ts`). Unit tests replace it with an in-memory fake, so they never contact Firebase.
 

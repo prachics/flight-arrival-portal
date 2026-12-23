@@ -14,7 +14,7 @@ Built by Prachi Saibewar with Angular and Firebase as a coding assessment for Mo
 
 Arrival details go wrong in predictable ways: the departure date instead of the arrival date after an overnight flight, the first leg of a connection instead of the last, a flight number that belongs to a different airline, a time in the wrong time zone. Each mistake has to be noticed and followed up before the guest lands. A guest who is told their details were received when they were not is worse off than one who is told to check.
 
-This app prevents those mistakes where the guest types, and only says the details were received when the API confirms it.
+This app helps guests catch those mistakes where they type, and only says the details were received when the API confirms it.
 
 ## Reviewer quick start
 
@@ -22,7 +22,7 @@ This app prevents those mistakes where the guest types, and only says the detail
 2. Enter a flight and select **Review flight details**. To see a warning, try American Airlines with flight DL1234.
 3. Check the summary, use **Change** to correct a row, then select **Confirm and send**.
 
-The live app sends a real submission to the assessment API. After a success, reloading or reopening the flight page in that tab shows **Already submitted**: a marker kept for the browser tab prevents an accidental second send. Signing out clears it. **For repeated submissions and the failure screens, use the sandbox.**
+The live app sends a real submission to the assessment API. After a success, reloading or reopening the flight page in that tab shows **Already submitted**: a best-effort marker kept for that browser tab guards against an accidental second send there. Signing out clears it. **For repeated submissions and the failure screens, use the sandbox.**
 
 ## Sandbox: failure screens without sending anything
 
@@ -55,13 +55,13 @@ The sandbox is a preview channel, which expires at most 30 days after its last d
 
 ## Key capabilities
 
-- **Guidance where mistakes happen.** Hints for the last flight of a connection, the arrival date after an overnight flight and local arrival time. Dates before yesterday are refused. Soft warnings for yesterday, a date more than a year away, a large group and an unusual flight number never block a real edge case.
+- **Guidance where mistakes happen.** Hints for the last flight of a connection, the arrival date after an overnight flight and local arrival time. Dates before yesterday are refused. Soft warnings for yesterday, a date more than a year away, a large group and an unusual flight number ask the guest to check, without blocking.
 - **Airline suggestions and flight-number checks.** 48 airlines with their IATA codes. A warning when the flight number's code belongs to another airline, and **Use DL1234** when a listed airline is typed with only the number. Any airline name is still accepted.
 - **Review before sending.** Exactly what will be sent, with the weekday and local time spelled out, and a Change link on every row.
 - **Honest outcomes.** Only HTTP 2xx with the body `true` counts as received. A rejection, an error, a timeout and being offline each get their own screen, keep every entry and say what to do next.
-- **No accidental resubmission.** One request at a time, no automatic retries, a refresh marker, and browser Back and Forward never send again.
-- **Accessible on any device.** Designed to WCAG 2.2 AA (not a formal audit): error summary with links, focus on each new heading, screen-reader announcements. Checked with keyboard only, VoiceOver on iOS and macOS, at 320 px and at 200 % zoom.
-- **Private by default.** Accounts are created in advance with sign-up disabled, the session ends with the tab, and flight details stay in page memory only.
+- **Guards against accidental resubmission in the same tab.** One request at a time, no automatic retries, and browser Back and Forward never send again. A best-effort marker in the tab's session storage shows the earlier result after a refresh; other tabs and devices are not covered (see [limitations](#trade-offs-and-known-limitations)).
+- **Accessible design, checked on phone and desktop.** Designed to WCAG 2.2 AA (not a formal audit): error summary with links, focus on each new heading, screen-reader announcements. Checked with keyboard only, VoiceOver on iOS and macOS, at 320 px and 375 px wide and at 200 % zoom. Other screen readers and real Android devices were not tested.
+- **Little kept in the browser.** Accounts are created in advance with sign-up disabled, and the session ends with the tab. Flight entries are held in page memory only, so a reload or a closed tab clears them; session storage holds the sign-in session and a submission marker without flight details. What the API keeps once details are sent is outside this app's control.
 
 ## How it works
 
@@ -86,17 +86,17 @@ npm run e2e                       # browser tests, using the Firebase Auth Emula
 
 ## Testing
 
-265 unit and component tests and 27 browser tests (desktop, phone and mock mode) run in CI on every pull request, together with lint, both builds and a scan that fails if the production bundle contains mock or test code. A live submission on 2026-12-23 returned HTTP 200 with `true`. Manual checks on desktop Chrome and iPhone Safari, including VoiceOver, are recorded with their dates in [docs/testing.md](docs/testing.md), along with what was not run.
+265 unit and component tests and 27 browser tests (desktop, phone and mock mode) run in CI on every pull request, together with lint, both builds and a scan that fails if the production bundle contains mock or test code. One live submission on 2026-12-23, from a local production-configured build rather than the deployed site, returned HTTP 200 with `true`. Manual checks on desktop Chrome and iPhone Safari, including VoiceOver, are recorded with their dates in [docs/testing.md](docs/testing.md), along with what was not run.
 
 ## Trade-offs and known limitations
 
 - **The token is visible in the browser.** The assessment provides Firebase Hosting and no backend, so the browser calls the API directly, and the token is in the JavaScript bundle and the request headers. It is kept out of Git, which prevents accidental disclosure but not inspection.
-- **Sign-in protects the screens, not the API.** The API does not check the Firebase session, so anyone with the token can call it.
-- **No guest or reservation identifier is sent.** The supplied contract has no field for one, so a submission cannot be linked to the signed-in guest or a booking. The app sends exactly the contract and adds nothing.
-- **Duplicate protection is per tab.** The marker in `sessionStorage` stops a refresh or browser Back from sending again in that tab. A new tab, another device, or signing out and in again can send the same details; only the API could deduplicate.
+- **Sign-in protects the screens, not the API.** Requests carry the `token` and `candidate` headers and no Firebase credential, so the API cannot check who is signed in. The API's CORS answers allowed the cross-origin call; how it authorizes requests is not documented and was not tested.
+- **The supplied contract has no guest or reservation identifier.** The app sends exactly the contract and adds nothing, so nothing in the request links it to the signed-in guest or a booking. Whether the backend associates submissions in another way is not documented.
+- **Duplicate protection is best effort and per tab.** The marker in `sessionStorage` stops a refresh or browser Back from sending again in that tab, provided the browser allows session storage. A new tab, another device, or signing out and in again can send the same details; real deduplication needs a server.
 - **Outcomes are conservative.** The success answer was verified live; the rejection answer (`false`) was not provoked. Any unclear answer asks the guest to check with their vacation representative before trying again.
 - **Accounts are created in advance, with no password reset.** A guest who forgets their password contacts their representative.
-- **The session ends when the tab closes.** This protects shared devices; a new tab asks the guest to sign in again.
+- **The session ends when the tab closes.** This reduces the risk on shared devices; a new tab asks the guest to sign in again.
 - **The Content Security Policy covers framing only.** The reasons are in [docs/security.md](docs/security.md#security-headers-and-content-security-policy).
 
 ## Future enhancements
@@ -114,4 +114,3 @@ npm run e2e                       # browser tests, using the Firebase Auth Emula
 - [Security](docs/security.md): token exposure, headers, duplicate submissions and dependency audit
 - [Testing](docs/testing.md): final verification summary, then the detailed records
 - [Design](docs/design/README.md): principles, outcome mapping, navigation rules and the copy deck
-

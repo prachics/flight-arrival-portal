@@ -4,15 +4,15 @@ Known limitations and security decisions, as released. Last reviewed 2026-12-23.
 
 ## Challenge token exposure
 
-**Decision:** the browser calls the assessment API directly. The API allows cross-origin requests, and the assessment requires Firebase Hosting without providing a backend.
+**Decision:** the browser calls the assessment API directly. The API's CORS answers allow cross-origin requests (observed in the preflight and the live submission), and the assessment requires Firebase Hosting without providing a backend.
 
 **Consequence:** the token is not a secret in the deployed application. It is compiled into the production JavaScript bundle and sent as a request header, so any user of the site can read it with browser developer tools. Keeping it out of Git prevents accidental disclosure through the repository; it does not protect the token at runtime.
 
-**Authentication scope:** Firebase Authentication and the route guards control access to the application's screens. The assessment API does not check the Firebase session, so anyone holding the token can call it without signing in.
+**Authentication scope:** Firebase Authentication and the route guards control access to the application's screens. Requests to the assessment API carry the `token` and `candidate` headers and no Firebase credential, so the API cannot check the Firebase session. Its authorization rules are not documented and were not tested beyond the one live submission.
 
 **Production alternative:** the browser would call a server-side function that verifies the user's Firebase ID token, checks the user is entitled to submit for that reservation, validates the payload, and calls the downstream API with a credential held in a secret manager. This requires a backend and a paid Firebase plan, and is out of scope for this assessment.
 
-**Live verification:** one submission from a local production build on 2026-12-23. The browser sent a CORS preflight, then the POST with the `token` and `candidate` headers; the API answered HTTP 200, `application/json`, body `true`, with `Access-Control-Allow-Origin: *`. No other live submissions were made. A rejection was not provoked, so its exact form is unverified, and the app shows anything other than 2xx `true` as not accepted, failed or not confirmed.
+**Live verification:** one submission on 2026-12-23 from a local production-configured build (`ng serve --configuration production`), not the deployed site. The browser sent a CORS preflight, then the POST with the `token` and `candidate` headers; the API answered HTTP 200, `application/json`, body `true`, with `Access-Control-Allow-Origin: *`. No other live submissions were made. A rejection was not provoked, so its exact form is unverified, and the app shows anything other than 2xx `true` as not accepted, failed or not confirmed.
 
 ## Mock builds cannot reach the assessment API
 
