@@ -9,6 +9,7 @@ import {
   review,
   signIn,
   signOutButton,
+  UNLISTED_AIRLINE,
   summarySpare,
   test,
 } from './fixtures';
@@ -57,7 +58,7 @@ test('a rejection keeps every entry for editing', async ({ page, api, guest }) =
   await expect(page.getByLabel('Flight number')).toHaveValue(values.flightNumber);
   await expect(page.getByLabel('Arrival date')).toHaveValue(values.arrivalDate);
   await expect(page.getByLabel('Arrival time')).toHaveValue(values.arrivalTime);
-  await expect(page.getByLabel('Number of people')).toHaveValue(values.numOfGuests);
+  await expect(page.getByLabel('Number of travelers')).toHaveValue(values.numOfGuests);
   await expect(page.getByLabel('Comments')).toHaveValue(values.comments);
 });
 
@@ -135,7 +136,7 @@ test("a second guest in the same tab sees none of the first guest's details or r
   await signOutButton(page).click();
   await expect(heading(page, 'Share your arrival details')).toBeVisible();
   await signIn(page, await createGuest());
-  for (const label of ['Flight number', 'Arrival date', 'Number of people', 'Comments'])
+  for (const label of ['Flight number', 'Arrival date', 'Number of travelers', 'Comments'])
     await expect(page.getByLabel(label)).toHaveValue('');
   await expect(page.getByLabel('Airline', { exact: true })).toHaveValue('');
   const appKeys = await page.evaluate(() =>
@@ -204,6 +205,28 @@ test('typing the moment sign-in appears after sign-out is kept, not cleared', as
   await expect(heading(page, 'Your arrival flight')).toBeVisible();
 });
 
+test('sign-out with entries asks first: Stay signed in has focus, Escape keeps everything', async ({
+  page,
+  guest,
+}) => {
+  await signIn(page, guest);
+  await page.getByLabel('Flight number').fill('DL 123');
+  const dialog = page.getByRole('dialog', { name: 'Sign out?' });
+
+  await signOutButton(page).click();
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Stay signed in' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(page.getByLabel('Flight number')).toHaveValue('DL 123');
+  await expect(signOutButton(page)).toBeFocused(); // back where the guest was
+
+  await signOutButton(page).click();
+  await dialog.getByRole('button', { name: 'Sign out' }).click();
+  await expect(heading(page, 'Share your arrival details')).toBeVisible();
+  await expect(dialog).toBeHidden();
+});
+
 test('after sign-in, focus starts on the page heading', async ({ page, guest }) => {
   await signIn(page, guest);
   await expect(heading(page, 'Your arrival flight')).toBeFocused();
@@ -214,16 +237,16 @@ test('fixing errors does not move the fields, and no fixed error stays on screen
   guest,
 }) => {
   await signIn(page, guest);
-  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByRole('button', { name: 'Review flight details' }).click();
   const top = (label: string) =>
     page.getByLabel(label, { exact: true }).evaluate((el) => el.getBoundingClientRect().top);
   const values = details();
   const fixes = [
-    ['Enter the airline', 'Airline', values.airline],
+    ['Enter the airline', 'Airline', UNLISTED_AIRLINE],
     ['Enter your flight number', 'Flight number', 'Flight DL 123'], // the label is dropped
     ['Enter your arrival date', 'Arrival date', values.arrivalDate],
     ['Enter your arrival time', 'Arrival time', values.arrivalTime],
-    ['Enter the number of people', 'Number of people', values.numOfGuests],
+    ['Enter the number of travelers', 'Number of travelers', values.numOfGuests],
   ] as const;
   for (const [message, label, value] of fixes) {
     await page.getByRole('link', { name: message }).click();
@@ -234,7 +257,7 @@ test('fixing errors does not move the fields, and no fixed error stays on screen
     expect(Math.abs((await top(label)) - before), label).toBeLessThan(1);
   }
   await expect(page.getByRole('heading', { name: 'There is a problem' })).toHaveCount(0);
-  await expect(page.getByText('Select Continue to check your details.')).toBeVisible();
+  await expect(page.getByText('Select Review flight details to check them.')).toBeVisible();
   expect(await summarySpare(page), 'held space given back').toBe(0); // scrolled: done in place
   await review(page);
   await expect(page.getByRole('definition').filter({ hasText: /^DL 123$/ })).toBeVisible();
@@ -247,13 +270,12 @@ test('the last error fixed near the top keeps the space blank, so that field doe
   await signIn(page, guest);
   await fillForm(page);
   await page.getByLabel('Airline', { exact: true }).fill('');
-  await page.getByRole('button', { name: 'Continue' }).click(); // only the airline is missing
+  await page.getByRole('button', { name: 'Review flight details' }).click(); // only the airline is missing
   await page.getByRole('link', { name: 'Enter the airline' }).click();
   const airline = page.getByLabel('Airline', { exact: true });
   const before = await airline.evaluate((el) => el.getBoundingClientRect().top);
-  await airline.fill(details().airline);
-  await page.keyboard.press('Escape');
-  await expect(page.getByText('Select Continue to check your details.')).toBeVisible();
+  await airline.fill(UNLISTED_AIRLINE);
+  await expect(page.getByText('Select Review flight details to check them.')).toBeVisible();
   expect(await airline.evaluate((el) => el.getBoundingClientRect().top)).toBeCloseTo(before, 0);
   expect(await summarySpare(page), 'held space kept').toBeGreaterThan(0);
 });

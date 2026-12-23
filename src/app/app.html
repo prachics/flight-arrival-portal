@@ -45,3 +45,20 @@
     <router-outlet (activate)="cdr.detectChanges()" />
   }
 </main>
+
+<!-- Asked only while the flight page has entries to lose. Stay signed in is the safe choice and has focus. -->
+<dialog class="dlg" #signOutDialog aria-labelledby="dlg-title" aria-describedby="dlg-text">
+  <h2 id="dlg-title">Sign out?</h2>
+  <p id="dlg-text">
+    @if (auth.email(); as email) {
+      You're signed in as <b>{{ email }}</b>.
+    }
+    The flight details you've entered on this page will be cleared.
+  </p>
+  <div class="dlg-actions">
+    <button type="button" class="btn primary" autofocus (click)="signOutDialog.close()">
+      Stay signed in
+    </button>
+    <button type="button" class="btn secondary" (click)="confirmSignOut()">Sign out</button>
+  </div>
+</dialog>

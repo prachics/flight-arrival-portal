@@ -195,6 +195,23 @@ A row is marked passed only after it has actually been performed.
 
 Offline before the form's file arrives is covered by a unit test only: going offline in DevTools would also stop the sign-in request.
 
+### UX polish, visual redesign (V1–V4)
+
+Built from the approved mockups, one stage per commit. Copy changes are in `docs/design/README.md`.
+
+| Test                                                                                                                                                                                        | Where                                     |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| V1: the header shows "Signed in as {email}" only while signed in, restored with the session, gone after sign-out                                                                            | `app.spec.ts`, `auth.service.spec.ts`     |
+| V2: sign-in checklist panel, help line after Sign in, eye button keeps the name "Show password" and swaps its icon                                                                          | `sign-in.spec.ts`                         |
+| V3: one collapsed help card above the form, with no rule repeated; Flight information and Travelers groups                                                                                  | `flight-page.spec.ts`                     |
+| V3: travelers stepper: + on empty gives 1, − stops at 1, no maximum, uncountable text left alone, new count announced, warning at once                                                      | `flight-page.spec.ts`                     |
+| V3: the page reports entries (typed values or review) to the header, and clears the flag when it closes                                                                                     | `flight-page.spec.ts`                     |
+| V3: sign-out asks only with entries; Stay signed in keeps them; Sign out in the dialog signs out; the dialog closes if signed out elsewhere                                                 | `app.spec.ts`                             |
+| V3 browser: the real dialog: Stay signed in focused, Escape keeps the entries and returns focus to Sign out, Sign out signs out                                                             | `e2e/flows.spec.ts`                       |
+| V3 browser: fixing errors still moves nothing, now with the summary above the help card (layout tests use an airline with no suggestions, because an opening list scrolls itself into view) | `e2e/flows.spec.ts`, `e2e/mobile.spec.ts` |
+
+**Found by the layout tests in V3:** with the summary above the help card, Chrome's scroll anchoring picked a summary line as its reference; when a fixed error left the list, Chrome scrolled the page 24 px to follow the lines below it. Fixed with `overflow-anchor: none` on the summary space.
+
 ## Manual acceptance: sign-in (UAT preview)
 
 Run in a private window on the preview URL. Record the date, browser and result for each row. A row is marked passed only after it has actually been performed.

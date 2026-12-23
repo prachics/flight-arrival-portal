@@ -280,7 +280,7 @@ app-sign-in .field {
 
 /* ---- fields ---- */
 .field {
-  margin-bottom: 22px;
+  margin-bottom: var(--s5);
 }
 label {
   display: block;
@@ -473,6 +473,9 @@ input[type='time'].input {
 /* Holds the flight error summary's height; the box inside fits its text. */
 .summary-space {
   margin-bottom: var(--s5);
+  /* Chrome must not anchor scrolling to a summary line: when a fixed error leaves the list, the
+     lines below it move up, and the page would scroll to follow them. */
+  overflow-anchor: none;
 }
 .summary-space > .alert {
   margin: 0;
@@ -535,6 +538,42 @@ input[type='time'].input {
 .alert a {
   font-weight: 600;
   color: inherit;
+}
+
+/* ---- sign-out dialog ---- */
+dialog.dlg {
+  width: min(440px, calc(100% - 32px));
+  padding: var(--s6);
+  color: var(--text);
+  border: 0;
+  border-radius: var(--r-card);
+  box-shadow: 0 20px 50px rgb(0 0 0 / 0.2);
+}
+dialog.dlg::backdrop {
+  background: rgb(17 24 39 / 0.45);
+}
+dialog.dlg h2 {
+  margin: 0;
+  font-size: 22px;
+  color: var(--green-800);
+}
+dialog.dlg p {
+  margin: var(--s3) 0 0;
+  color: var(--muted);
+}
+dialog.dlg p b {
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+/* Stay signed in comes first (focus, and top on phones); on wide screens it sits on the right. */
+.dlg-actions {
+  display: flex;
+  flex-direction: row-reverse;
+  gap: var(--s3);
+  margin-top: var(--s6);
+}
+.dlg-actions .btn {
+  flex: 1;
 }
 
 /* ---- about ---- */
@@ -636,13 +675,114 @@ h1[tabindex='-1']:focus {
   font-weight: 400;
   color: var(--muted);
 }
+/* Grows with its text where supported (field-sizing), up to a limit; can be resized elsewhere. */
 textarea.input {
   display: block;
   min-height: 96px;
+  max-height: 260px;
+  field-sizing: content;
   resize: vertical;
 }
-.input.narrow {
-  max-width: 160px;
+
+/* ---- flight form ---- */
+.page-head {
+  margin-bottom: var(--s5);
+}
+.page-head .lead {
+  margin: 0;
+  color: var(--muted);
+}
+.group + .group {
+  margin-top: var(--s6);
+  padding-top: var(--s6);
+  border-top: 1px solid var(--line);
+}
+.group > :last-child,
+.group > .row2:last-child > .field:last-child {
+  margin-bottom: 0;
+}
+.group h2 {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  margin: 0 0 var(--s4);
+  font-size: 20px;
+  line-height: 1.3;
+  color: var(--green-800);
+}
+.group h2 svg {
+  color: var(--green-700);
+}
+.group-intro {
+  margin: calc(-1 * var(--s3)) 0 var(--s5);
+  color: var(--muted);
+}
+.group-intro b {
+  color: var(--text);
+}
+.stepper {
+  display: flex;
+  gap: var(--s2);
+}
+.stepper .input {
+  width: 96px;
+  font-weight: 700;
+  text-align: center;
+}
+.step-btn {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--ctl-h);
+  height: var(--ctl-h);
+  color: var(--green-800);
+  background: #fff;
+  border: 1.5px solid var(--border);
+  border-radius: var(--r-ctl);
+  cursor: pointer;
+}
+.step-btn[aria-disabled='true'] {
+  color: #9ca3af; /* inactive: exempt from contrast minimums */
+  border-color: #d1d5db;
+  cursor: not-allowed;
+}
+.submit-row {
+  margin-top: var(--s6);
+}
+.help-card {
+  margin-bottom: var(--s5);
+  background: var(--surface);
+  border: 1px solid var(--card-line);
+  border-radius: var(--r-panel);
+}
+.help-card summary {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  min-height: 56px;
+  padding: var(--s2) var(--s5);
+  font-weight: 700;
+  color: var(--green-800);
+  list-style: none;
+  cursor: pointer;
+}
+.help-card summary::-webkit-details-marker {
+  display: none;
+}
+.help-card summary .chev {
+  margin-left: auto;
+  transition: transform 0.15s;
+}
+.help-card[open] summary .chev {
+  transform: rotate(180deg);
+}
+.help-card .body {
+  padding: 0 var(--s5) var(--s4) 56px;
+  font-size: 16px;
+}
+.help-card .body p {
+  margin: 0 0 var(--s2);
 }
 .wmsg {
   display: flex;
@@ -664,7 +804,7 @@ textarea.input {
 }
 /* The airline and flight number warning: 8 px under the pair, like a field's own warning. */
 .wmsg.pair {
-  margin: -14px 0 22px;
+  margin: calc(var(--s2) - var(--s5)) 0 var(--s5);
 }
 .duplicate-risk {
   margin: 12px 0;
@@ -774,55 +914,6 @@ textarea.input {
   font-size: 16px;
   font-weight: 400;
 }
-.guide {
-  margin: 0 0 22px;
-  padding: 0 14px;
-  font-size: 16px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-}
-.guide summary {
-  display: flex;
-  align-items: center;
-  min-height: 44px;
-  font-weight: 600;
-  color: var(--green-700);
-  text-decoration: underline;
-  cursor: pointer;
-}
-.guide ul {
-  margin: 4px 0 12px;
-  padding-left: 20px;
-}
-.guide li {
-  margin-bottom: 8px;
-}
-.guide p {
-  margin: 0 0 14px;
-}
-.aside {
-  display: none; /* wide screens only; narrow screens use the collapsible guide */
-  padding: 20px;
-  font-size: 16px;
-  background: var(--surface);
-  border: 1px solid var(--card-line);
-  border-radius: var(--r-card);
-}
-.aside h2 {
-  margin: 0 0 10px;
-  font-size: 17px;
-  color: var(--green-800);
-}
-.aside ul {
-  margin: 0 0 16px;
-  padding-left: 20px;
-}
-.aside li {
-  margin-bottom: 8px;
-}
-.aside p {
-  margin: 0;
-}
 
 @media (max-width: 767px) {
   body {
@@ -909,6 +1000,19 @@ textarea.input {
   .steps:has(.cur:nth-child(3)) {
     --p: 100%;
   }
+  .group + .group {
+    margin-top: var(--s5);
+    padding-top: var(--s5);
+  }
+  .help-card summary {
+    padding: var(--s2) var(--s4);
+  }
+  .help-card .body {
+    padding: 0 var(--s4) var(--s4);
+  }
+  .dlg-actions {
+    flex-direction: column;
+  }
   /* Sign-in: shorter, so Sign in shows without scrolling on most phones. The header has the mark. */
   app-sign-in .card {
     padding: var(--s5) var(--s4);
@@ -969,32 +1073,14 @@ textarea.input {
   }
 }
 
-@media (min-width: 1024px) {
-  main {
-    padding-top: 32px;
-  }
-  main:has(.with-aside) {
-    max-width: 1040px;
-  }
-  .with-aside {
-    display: grid;
-    grid-template-columns: 1fr 320px;
-    gap: 28px;
-    align-items: start;
-  }
-  .aside {
-    display: block;
-  }
-  .guide {
-    display: none;
-  }
-  /* Side-by-side fields share rows (label, hint, input, message) so the inputs line up. */
+/* Side-by-side fields share rows (label, hint, input, message) so the inputs line up. */
+@media (min-width: 768px) {
   .row2 {
     display: grid;
     grid-template-columns: 1fr 1fr;
     grid-template-rows: repeat(4, auto);
-    column-gap: 16px;
-    margin-bottom: 22px;
+    column-gap: var(--s5);
+    margin-bottom: var(--s5);
   }
   .row2 > .field {
     display: grid;
@@ -1018,8 +1104,11 @@ textarea.input {
     grid-row: 4;
     align-self: start;
   }
-  .btn.continue {
-    width: 260px;
+}
+
+@media (min-width: 1024px) {
+  main {
+    padding-top: 32px;
   }
   .actions {
     flex-direction: row;

@@ -56,9 +56,9 @@ This file is the single source for design rules, response handling and guest-fac
 
 ## Layout rules
 
-- Mobile first. Date and time are **stacked** below 1024 px and side by side at 1024 px and up.
+- Mobile first. Airline and flight number, and date and time, are **stacked** below 768 px and side by side at 768 px and up; label, hint, input and message rows line up across the two columns (CSS subgrid).
 - Date and time keep the browser's native pickers. iPhone Safari gives them an intrinsic width and centred text, so there they lose the native box, fill the column like every other input, and show a calendar or clock icon; an empty control shows nothing until a value is picked, so it never looks filled before the form has a value.
-- Desktop: every screen uses the same card centred at about 640 px. The form alone adds a help panel. Review and outcome screens stay one column, with buttons side by side.
+- Every screen uses the same 720 px column. The form: progress, heading and lead above the card; the error summary, then a collapsed help card; then the form card in three groups (Flight information, Travelers, Additional comments) and a full-width Review flight details button. Review and outcome screens stay one column.
 - Outcome summaries show the four key rows (airline, flight number, arrival, people); Success adds Comments when they were entered. Review shows every field, and a blank comment shows as "Not provided".
 - **Progress steps (Flight details → Review → Done)** are centred (at most 420 px wide) and shown on Form, Errors, Review, Submitting, Uncertain, Not accepted and Offline. They are **hidden** on:
   - Checking your sign-in, and Sign in, because the journey hasn't started.
@@ -78,21 +78,23 @@ This file is the single source for design rules, response handling and guest-fac
 
 ## Form fields
 
-| Field               | Hint                                                                                                                                               | Hard rule                                                                                                                                            | Soft warning                                                                                           |
-| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| Airline             | "Not listed? Type the full airline name." Suggestions from the [airline list](#airline-list); any name is accepted                                 | required, trimmed, ≤ 100                                                                                                                             | none                                                                                                   |
-| Flight number       | "Shown on your booking, e.g. AA1234" (example in the hint only; the box starts empty)                                                              | required; letters, digits, space, hyphen; ≥ 1 digit; ≤ 10. Trim, upper-case, collapse spaces, drop a leading "Flight" label ("Flight 1234" → `1234`) | unusual pattern (under the field). The airline mismatch is one warning for both fields, under the pair |
-| Arrival date        | "The date you land. On an overnight flight, this may be the day after you leave."                                                                  | required, real date; sent as `YYYY-MM-DD`                                                                                                            | in the past; more than 12 months ahead                                                                 |
-| Arrival time        | "The scheduled time on your booking, in local time where you land"                                                                                 | required; sent as `HH:mm`                                                                                                                            | none                                                                                                   |
-| Number of people    | "Everyone arriving on this flight, including you" (starts empty)                                                                                   | whole number ≥ 1; sent as a number                                                                                                                   | more than 10                                                                                           |
-| Comments (optional) | "Anything we should know, like an infant, extra luggage or mobility help. Don't include passport numbers, payment details or medical information." | trimmed, ≤ 1000; key omitted if blank                                                                                                                | counter shown from 900 characters ("48 characters left")                                               |
+| Field                          | Hint                                                                                                                                               | Hard rule                                                                                                                                            | Soft warning                                                                                           |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| Airline                        | "Not listed? Type the full airline name." Suggestions from the [airline list](#airline-list); any name is accepted                                 | required, trimmed, ≤ 100                                                                                                                             | none                                                                                                   |
+| Flight number                  | "As shown on your booking, like AA1234." (example in the hint only; the box starts empty)                                                          | required; letters, digits, space, hyphen; ≥ 1 digit; ≤ 10. Trim, upper-case, collapse spaces, drop a leading "Flight" label ("Flight 1234" → `1234`) | unusual pattern (under the field). The airline mismatch is one warning for both fields, under the pair |
+| Arrival date                   | "The day you land. After an overnight flight, this may be the day after you leave."                                                                | required, real date; sent as `YYYY-MM-DD`                                                                                                            | in the past; more than 12 months ahead                                                                 |
+| Arrival time                   | "The scheduled time, in local time where you land."                                                                                                | required; sent as `HH:mm`                                                                                                                            | none                                                                                                   |
+| Number of travelers            | "Include yourself and everyone traveling with you." (starts empty; − and + buttons beside it)                                                      | whole number ≥ 1; sent as a number                                                                                                                   | more than 10                                                                                           |
+| Additional comments (optional) | "Anything we should know, like an infant, extra luggage or mobility help. Don't include passport numbers, payment details or medical information." | trimmed, ≤ 1000; key omitted if blank                                                                                                                | counter shown from 900 characters ("48 characters left")                                               |
 
 - **Assessment assumptions.** The length limits (airline 100, flight number 10, comments 1,000) are technical limits chosen for this assessment to keep requests a sensible size. They are not confirmed business rules. A flight number is normally 3 to 7 characters, so 10 leaves room for spaces and hyphens. Adjust them if the business confirms other limits.
 - **"Flight" label.** Guests copy "Flight 1234", "Flight number: DL123", "Flight No. 88" or "Flight #UA 9" from a booking. A leading "Flight", "Flight number" or "Flight no." (with an optional "#" or ":") is dropped before validation, so the label never causes a length error; review shows what is sent. "No" counts only with a ".", "#" or ":", because NO is also an airline code. Nothing else is changed, and "Flight" on its own is still refused.
 - **Flight number pattern.** The "typical" check allows two-character designators that mix letters and digits (U2, 3U, B6), three-letter codes (AAL), an optional space or hyphen, 1 to 4 digits with leading zeros, and an optional suffix letter. Anything else is a warning, never an error.
-- **Number of people.** Only ASCII digits are accepted, with no sign, decimal point, exponent or separators, and the value must be a safe integer (`Number.isSafeInteger`). There is no upper limit; more than 10 is a warning.
+- **Number of travelers.** Only ASCII digits are accepted, with no sign, decimal point, exponent or separators, and the value must be a safe integer (`Number.isSafeInteger`). There is no upper limit; more than 10 is a warning.
+- **Travelers stepper.** The box is the value that counts and stays editable. "Remove a traveler" (−) and "Add a traveler" (+) change it by one: + on an empty box gives 1; − stops at 1; text that isn't a whole number is left for the guest to fix (both buttons do nothing). There is no maximum until passenger limits are decided. The buttons use `aria-disabled`, not `disabled`, so focus stays on a button that reaches its limit, and the page's live region says the new count ("3 travelers"). A press counts as using the field, so the large-group warning shows at once.
+- **Comments box.** Starts at 3 rows and grows with its text (CSS `field-sizing`) up to 260 px; browsers without it let the guest resize it.
 - **Dates.** "Past" and "more than a year away" compare against today in the guest's own time zone. The destination time zone is unknown, so both are warnings only.
-- **When errors show.** Nothing is validated before the first Continue. After it, an error updates or clears as soon as the guest corrects the field, and the error summary keeps only the remaining errors. The space for the summary keeps the height it had after that Continue, so fixing a field never moves the fields below it; the box inside fits its text. Once every listed error is fixed, the box says "Select Continue to check your details." on one line (info style, no error shown), and the spare space is given back at once if the page can scroll up by as much, so the field being fixed stays where it is on screen. Otherwise (the last fix near the top of the page) the space stays blank until the next Continue, which measures it again. A field that becomes invalid shows its error when the guest leaves it, never mid-typing. Warnings appear once the guest leaves the field (and as soon as an error is fixed), and are repeated on the review screen.
+- **When errors show.** Nothing is validated before the first Review flight details. After it, an error updates or clears as soon as the guest corrects the field, and the error summary keeps only the remaining errors. The space for the summary keeps the height it had after that Continue, so fixing a field never moves the fields below it; the box inside fits its text. Once every listed error is fixed, the box says "Select Review flight details to check them." on one line (green ok style, no error shown), and the spare space is given back at once if the page can scroll up by as much, so the field being fixed stays where it is on screen. Otherwise (the last fix near the top of the page) the space stays blank until the next Continue, which measures it again. The summary is excluded from Chrome's scroll anchoring (`overflow-anchor: none`): otherwise the lines below a fixed error would move up and Chrome would scroll the page after them. A field that becomes invalid shows its error when the guest leaves it, never mid-typing. Warnings appear once the guest leaves the field (and as soon as an error is fixed), and are repeated on the review screen.
 
 ## Airline list
 
@@ -195,30 +197,37 @@ Style rules (GOV.UK Design System and NN/g guidance):
 **Form**
 
 - Heading: "Your arrival flight"
-- Lead: "Enter the flight that **lands at your vacation destination**. If you have a connection, enter the last flight."
-- Button: "Continue"
+- Lead: "It takes about a minute. You can check everything before it's sent."
+- Groups: "Flight information" (intro: "Enter the flight that **lands at your vacation destination**. If you have a connection, enter the last flight.") · "Travelers" · Additional comments
+- Button: "Review flight details" (with an arrow icon, hidden from screen readers)
+- Every error fixed: "Select Review flight details to check them."
 - Error summary title: "There is a problem"
 - Errors:
   - Airline: "Enter the airline" · "Airline must be 100 characters or fewer"
   - Flight number: "Enter your flight number" · "Flight number must only include letters, numbers, spaces and hyphens" · "Flight number must include at least one number" · "Flight number must be 10 characters or fewer"
   - Arrival date: "Enter your arrival date" · "Arrival date must be a real date"
   - Arrival time: "Enter your arrival time"
-  - Number of people: "Enter the number of people" · "Number of people must be a whole number, like 2" · "Number of people must be 1 or more"
+  - Number of travelers: "Enter the number of travelers" · "Number of travelers must be a whole number, like 2" · "Number of travelers must be 1 or more"
   - Comments: "Comments must be 1,000 characters or fewer"
   - Counts use comma separators: "48 characters left", "2,000 characters too many".
 - Warnings:
   - Past date: "This date is in the past. Check your arrival date."
   - Far-future date: "This date is more than a year away. Check the year."
-  - Large group: "That's a large group. Check the number of people on this flight."
+  - Large group: "That's a large group. Check the number of travelers on this flight."
   - Unusual pattern: "This doesn't look like a typical flight number, like AA1234. Check your booking."
   - Airline mismatch (one warning under both fields, full width on desktop): "Check your airline and flight number. {XX} usually belongs to {Airline}. If your booking shows both, you can continue."
 
-**Help panel** (side panel at 1024 px and up; below that, a collapsed section before the first field)
+**Help card** (collapsed, above the form card on every screen size)
 
-- Title: "Where to find this" (side panel) · "Where to find these details" (collapsed section)
-- Your airline booking confirmation email or app. · The flight number is the airline code and a number, like AA1234.
-- Where to find the details only. Each rule is stated once, beside what it is about: the last flight of a connection in the lead, overnight flights in the date hint, scheduled local time in the time hint.
-- "**Need help?** Contact your vacation representative."
+- Title: "Need help finding your flight details?"
+- "Look in your airline's booking confirmation email or app." · "Still stuck? Contact your vacation representative."
+- Where to find the details only. Each rule is stated once, beside what it is about: the last flight of a connection in the group intro, overnight flights in the date hint, scheduled local time in the time hint, the AA1234 example in the flight number hint.
+
+**Sign-out confirmation** (native `<dialog>` opened with `showModal()`: focus stays inside, Escape closes, the page behind is inert)
+
+- Shown only while the flight page has entries: anything typed on the form, or the review screen. Otherwise, and on every outcome screen, Sign out acts at once.
+- "Sign out?" · "You're signed in as {email}. The flight details you've entered on this page will be cleared." (the second sentence depends on the pending draft decision)
+- Buttons: "Stay signed in" (primary, focused first; top on phones, right on wide screens) · "Sign out" (secondary). Closing returns focus to the header's Sign out.
 
 **Review**
 

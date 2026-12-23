@@ -1,5 +1,6 @@
 import {
   Component,
+  DestroyRef,
   ElementRef,
   Injector,
   afterNextRender,
@@ -20,6 +21,7 @@ import { Router } from '@angular/router';
 import { map } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
 import { FLIGHT_TITLE, pageTitle } from '../page-title';
+import { UnsavedEntries } from '../unsaved-entries';
 import { FlightInfoPayload, toPayload } from './flight-payload';
 import {
   FieldMessage,
@@ -222,6 +224,15 @@ export class FlightPage {
       this.heldHeights.set({ ...held, summary: 0 });
     });
 
+    // Sign out asks first while there is something to lose: entries on the form, or review.
+    const entries = inject(UnsavedEntries);
+    effect(() => {
+      const step = this.step();
+      const typed = Object.values(this.value()).some((v) => v.trim() !== '');
+      entries.present.set(step === 'review' || (step === 'form' && typed));
+    });
+    inject(DestroyRef).onDestroy(() => entries.present.set(false));
+
     // Signed out (or another user) at any time, including while sending: leave this guest's page.
     effect(() => {
       if (this.auth.uid() !== this.uid)
@@ -310,6 +321,25 @@ export class FlightPage {
     const n = Math.abs(left);
     const count = n.toLocaleString('en-US');
     return `${count} ${n === 1 ? 'character' : 'characters'} ${left >= 0 ? 'left' : 'too many'}`;
+  }
+
+  /** The travelers count after a stepper press, or null when that button does nothing. */
+  protected guestStep(delta: 1 | -1): number | null {
+    const text = this.value().numOfGuests.trim();
+    if (!text) return delta > 0 ? 1 : null;
+    if (!/^\d+$/.test(text)) return null; // the guest's own text stays until they fix it
+    const next = Number(text) + delta;
+    return next >= 1 && Number.isSafeInteger(next) ? next : null;
+  }
+
+  protected stepGuests(delta: 1 | -1): void {
+    const next = this.guestStep(delta);
+    if (next === null) return;
+    const control = this.form.controls.numOfGuests;
+    control.setValue(String(next));
+    control.markAsTouched(); // so a large-group warning shows at once
+    // Focus stays on the button, so the page's live region says the new count.
+    this.announcement.set(`${next} ${next === 1 ? 'traveler' : 'travelers'}`);
   }
 
   protected focusField(event: Event, field: FlightField): void {

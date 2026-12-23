@@ -7,6 +7,7 @@ import { FakeAuthBackend } from '../../testing/fake-auth-backend';
 import { AUTH_BACKEND } from '../auth/auth-backend';
 import { AuthService } from '../auth/auth.service';
 import { FLIGHT_TITLE } from '../page-title';
+import { UnsavedEntries } from '../unsaved-entries';
 import { FlightPage, REVIEW_TITLE } from './flight-page';
 
 describe('FlightPage', () => {
@@ -79,25 +80,34 @@ describe('FlightPage', () => {
     ])
       expect(field(id).getAttribute('aria-describedby'), id).toBe(`${id}-hint`);
     expect(el.querySelector('#arrivalDate-hint')!.textContent).toContain(
-      'On an overnight flight, this may be the day after you leave.',
+      'After an overnight flight, this may be the day after you leave.',
     );
     expect(field('numOfGuests').getAttribute('inputmode')).toBe('numeric');
-    expect(el.querySelector('aside')!.textContent).toContain('Where to find this');
   });
 
-  it('narrow screens get the booking guide as a collapsed section before the first field', () => {
-    const guide = el.querySelector<HTMLDetailsElement>('details.guide')!;
-    expect(guide.open).toBe(false);
-    expect(guide.querySelector('summary')!.textContent).toContain('Where to find these details');
+  it('one collapsed help card, above the form on every screen size', () => {
+    const help = el.querySelectorAll<HTMLDetailsElement>('details.help-card');
+    expect(help).toHaveLength(1);
+    expect(help[0].open).toBe(false);
+    expect(help[0].querySelector('summary')!.textContent).toContain(
+      'Need help finding your flight details?',
+    );
     expect(
-      guide.compareDocumentPosition(field('airline')) & Node.DOCUMENT_POSITION_FOLLOWING,
+      help[0].compareDocumentPosition(el.querySelector('form')!) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
-    // same content as the wide-screen side panel
-    expect(guide.querySelector('ul')!.textContent).toBe(el.querySelector('aside ul')!.textContent);
+    expect(el.querySelector('aside')).toBeNull();
     // Only where to find the details: each rule is stated once, beside its field
-    expect(guide.textContent).toContain('booking confirmation email or app');
-    for (const rule of ['connection', 'overnight', 'local time', 'scheduled'])
-      expect(guide.textContent, rule).not.toContain(rule);
+    expect(help[0].textContent).toContain('booking confirmation email or app');
+    for (const rule of ['connection', 'overnight', 'local time', 'scheduled', 'AA1234'])
+      expect(help[0].textContent, rule).not.toContain(rule);
+  });
+
+  it('groups the fields under Flight information and Travelers headings', () => {
+    expect([...el.querySelectorAll('form h2')].map((h) => h.textContent!.trim())).toEqual([
+      'Flight information',
+      'Travelers',
+    ]);
+    expect(el.querySelector('form .group-intro')!.textContent).toContain('enter the last flight');
   });
 
   it('starts at the heading: arriving from sign-in, focus is not left on the page body', async () => {
@@ -121,7 +131,7 @@ describe('FlightPage', () => {
 
   it('arrival time hint asks for the scheduled time in destination local time', () => {
     expect(el.querySelector('#arrivalTime-hint')!.textContent!.replace(/\s+/g, ' ').trim()).toBe(
-      'The scheduled time on your booking, in local time where you land',
+      'The scheduled time, in local time where you land.',
     );
   });
 
@@ -146,7 +156,7 @@ describe('FlightPage', () => {
       'Enter your flight number',
       'Enter your arrival date',
       'Enter your arrival time',
-      'Enter the number of people',
+      'Enter the number of travelers',
     ]);
     expect(document.activeElement).toBe(summary);
     expect(title()).toBe(`Error: ${FLIGHT_TITLE}`);
@@ -464,7 +474,7 @@ describe('FlightPage', () => {
     expect(heading().textContent).toBe('Your arrival flight');
     expect(el.querySelector('.sum')).toBeNull();
     expect(el.querySelector('#numOfGuests-error')!.textContent).toContain(
-      'Number of people must be a whole number, like 2',
+      'Number of travelers must be a whole number, like 2',
     );
   });
 
@@ -490,7 +500,7 @@ describe('FlightPage', () => {
         'Enter the airline',
         'Enter your arrival date',
         'Enter your arrival time',
-        'Enter the number of people',
+        'Enter the number of travelers',
       ]);
     });
 
@@ -505,7 +515,7 @@ describe('FlightPage', () => {
     it('a valid field made invalid shows its error only after the guest leaves it', async () => {
       fillValid();
       type('numOfGuests', '');
-      continueButton().click(); // only "Enter the number of people"
+      continueButton().click(); // only "Enter the number of travelers"
       await settle();
       type('flightNumber', 'AA/1');
       await settle();
@@ -526,13 +536,13 @@ describe('FlightPage', () => {
       type('numOfGuests', '0');
       continueButton().click();
       await settle();
-      expect(errorText('numOfGuests')).toContain('Number of people must be 1 or more');
+      expect(errorText('numOfGuests')).toContain('Number of travelers must be 1 or more');
 
       type('numOfGuests', '12');
       await settle();
       expect(errorText('numOfGuests')).toBeNull();
       expect(el.querySelector('#numOfGuests-warning')!.textContent).toContain(
-        "That's a large group. Check the number of people on this flight.",
+        "That's a large group. Check the number of travelers on this flight.",
       );
     });
 
@@ -545,8 +555,8 @@ describe('FlightPage', () => {
       expect(el.querySelector('[aria-labelledby=error-summary-title]')).toBeNull();
       expect(el.querySelectorAll('.err')).toHaveLength(0);
       expect(el.querySelector('.alert.error')).toBeNull();
-      expect(el.querySelector('.alert.info')!.textContent!.trim()).toBe(
-        'Select Continue to check your details.',
+      expect(el.querySelector('.alert.ok')!.textContent!.trim()).toBe(
+        'Select Review flight details to check them.',
       );
       expect(title()).toBe(FLIGHT_TITLE);
     });
@@ -604,7 +614,7 @@ describe('FlightPage', () => {
         await fixLast();
         expect(scrollBy).toHaveBeenCalledExactlyOnceWith(0, -126);
         expect(space().style.minHeight).toBe('0px');
-        expect(el.querySelector('.alert.info')).not.toBeNull();
+        expect(el.querySelector('.alert.ok')).not.toBeNull();
       });
 
       it('stays, blank, until the next Continue when the page cannot scroll that far', async () => {
@@ -655,5 +665,75 @@ describe('FlightPage', () => {
     type('comments', 'a'.repeat(3000));
     await settle();
     expect(el.querySelector('#comments-counter')!.textContent).toBe('2,000 characters too many');
+  });
+
+  describe('travelers stepper', () => {
+    const add = () => el.querySelector<HTMLButtonElement>('[aria-label="Add a traveler"]')!;
+    const remove = () => el.querySelector<HTMLButtonElement>('[aria-label="Remove a traveler"]')!;
+    const live = () => el.querySelector('[aria-live=polite]')!.textContent!.trim();
+
+    it('empty: + gives 1, − does nothing; the box stays editable', async () => {
+      expect(remove().getAttribute('aria-disabled')).toBe('true');
+      expect(add().hasAttribute('aria-disabled')).toBe(false);
+      remove().click();
+      await settle();
+      expect(field('numOfGuests').value).toBe('');
+      add().click();
+      await settle();
+      expect(field('numOfGuests').value).toBe('1');
+      expect(live()).toBe('1 traveler');
+      expect(remove().getAttribute('aria-disabled')).toBe('true'); // never below 1
+    });
+
+    it('counts up and down from a typed number, with no maximum', async () => {
+      type('numOfGuests', ' 02 ');
+      await settle();
+      add().click();
+      await settle();
+      expect(field('numOfGuests').value).toBe('3');
+      expect(live()).toBe('3 travelers');
+      type('numOfGuests', '99');
+      add().click();
+      await settle();
+      expect(field('numOfGuests').value).toBe('100');
+      remove().click();
+      await settle();
+      expect(field('numOfGuests').value).toBe('99');
+    });
+
+    it('leaves text it cannot count alone, so the guest sees and fixes it', async () => {
+      type('numOfGuests', 'two');
+      await settle();
+      add().click();
+      remove().click();
+      await settle();
+      expect(field('numOfGuests').value).toBe('two');
+      expect(add().getAttribute('aria-disabled')).toBe('true');
+    });
+
+    it('a press marks the field as used, so a large group warns at once', async () => {
+      type('numOfGuests', '10');
+      add().click();
+      await settle();
+      expect(el.querySelector('#numOfGuests-warning')?.textContent).toContain('large group');
+    });
+  });
+
+  it('tells the header when signing out would clear entries: typed values or review', async () => {
+    const entries = TestBed.inject(UnsavedEntries);
+    expect(entries.present()).toBe(false);
+    type('comments', '   ');
+    await settle();
+    expect(entries.present()).toBe(false); // blank is nothing to lose
+    type('airline', 'Delta');
+    await settle();
+    expect(entries.present()).toBe(true);
+    fillValid();
+    continueButton().click();
+    await settle();
+    expect(heading().textContent).toBe('Check your details');
+    expect(entries.present()).toBe(true);
+    fixture.destroy();
+    expect(entries.present()).toBe(false);
   });
 });

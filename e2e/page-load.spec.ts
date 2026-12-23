@@ -4,7 +4,7 @@ import { expect, heading, signIn, test } from './fixtures';
 // The flight page is lazy: its code is its own file, downloaded when first needed (B0).
 
 /** Text found only in the flight page's code. */
-const FLIGHT_CODE = 'Where to find these details';
+const FLIGHT_CODE = 'Need help finding your flight';
 
 /** Answers every request for the flight page's code with `answer` while `when()` holds. */
 async function onFlightCode(

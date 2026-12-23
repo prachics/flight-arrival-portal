@@ -87,10 +87,10 @@ export function flightErrors(v: FlightFormValue): FieldMessage[] {
   if (!TIME.test(v.arrivalTime)) add('arrivalTime', 'Enter your arrival time');
 
   const guests = v.numOfGuests.trim();
-  if (!guests) add('numOfGuests', 'Enter the number of people');
+  if (!guests) add('numOfGuests', 'Enter the number of travelers');
   else if (!WHOLE_NUMBER.test(guests) || !Number.isSafeInteger(Number(guests)))
-    add('numOfGuests', 'Number of people must be a whole number, like 2');
-  else if (Number(guests) < 1) add('numOfGuests', 'Number of people must be 1 or more');
+    add('numOfGuests', 'Number of travelers must be a whole number, like 2');
+  else if (Number(guests) < 1) add('numOfGuests', 'Number of travelers must be 1 or more');
 
   if (v.comments.trim().length > LIMITS.comments)
     add('comments', 'Comments must be 1,000 characters or fewer');
@@ -124,7 +124,7 @@ export function flightWarnings(v: FlightFormValue, today: string): FieldMessage[
     add('arrivalDate', 'This date is more than a year away. Check the year.');
 
   if (Number(v.numOfGuests.trim()) > LARGE_GROUP)
-    add('numOfGuests', "That's a large group. Check the number of people on this flight.");
+    add('numOfGuests', "That's a large group. Check the number of travelers on this flight.");
 
   return warnings;
 }

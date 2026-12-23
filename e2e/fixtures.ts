@@ -124,6 +124,12 @@ export const details = () => ({
   comments: 'Synthetic e2e booking',
 });
 
+/**
+ * An airline with no suggestions, for tests that measure layout: an opening list scrolls itself
+ * into view when the field is low on the screen, which would hide what those tests check.
+ */
+export const UNLISTED_AIRLINE = 'Synthetic Charter Air';
+
 /** The exact contract body for `details()`. */
 export const payload = () => ({
   ...details(),
@@ -137,12 +143,12 @@ export async function fillForm(page: Page, values = details()): Promise<void> {
   await page.getByLabel('Flight number').fill(values.flightNumber);
   await page.getByLabel('Arrival date').fill(values.arrivalDate);
   await page.getByLabel('Arrival time').fill(values.arrivalTime);
-  await page.getByLabel('Number of people').fill(values.numOfGuests);
+  await page.getByLabel('Number of travelers').fill(values.numOfGuests);
   await page.getByLabel('Comments').fill(values.comments);
 }
 
 export async function review(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByRole('button', { name: 'Review flight details' }).click();
   await expect(heading(page, 'Check your details')).toBeVisible();
 }
 

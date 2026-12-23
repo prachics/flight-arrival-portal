@@ -35,7 +35,7 @@ describe('flightErrors', () => {
       { field: 'flightNumber', message: 'Enter your flight number' },
       { field: 'arrivalDate', message: 'Enter your arrival date' },
       { field: 'arrivalTime', message: 'Enter your arrival time' },
-      { field: 'numOfGuests', message: 'Enter the number of people' },
+      { field: 'numOfGuests', message: 'Enter the number of travelers' },
     ]);
   });
 
@@ -87,12 +87,12 @@ describe('flightErrors', () => {
   it('number of people: whole numbers of 1 or more, with surrounding spaces and leading zeros allowed', () => {
     for (const numOfGuests of ['1', ' 2 ', '02', '250'])
       expect(errorsFor({ numOfGuests }), numOfGuests).toEqual([]);
-    expect(errorsFor({ numOfGuests: '0' })).toEqual(['Number of people must be 1 or more']);
-    expect(errorsFor({ numOfGuests: '000' })).toEqual(['Number of people must be 1 or more']);
+    expect(errorsFor({ numOfGuests: '0' })).toEqual(['Number of travelers must be 1 or more']);
+    expect(errorsFor({ numOfGuests: '000' })).toEqual(['Number of travelers must be 1 or more']);
   });
 
   it('number of people: rejects other numeric formats and unsafe integers', () => {
-    const notWhole = 'Number of people must be a whole number, like 2';
+    const notWhole = 'Number of travelers must be a whole number, like 2';
     for (const numOfGuests of [
       '1.5',
       '2.0',
@@ -148,7 +148,7 @@ describe('flightWarnings (never errors)', () => {
   it('large group: 10 is fine, 11 warns', () => {
     expect(warningsFor({ numOfGuests: '10' })).toEqual([]);
     expect(warningsFor({ numOfGuests: '11' })).toEqual([
-      "That's a large group. Check the number of people on this flight.",
+      "That's a large group. Check the number of travelers on this flight.",
     ]);
   });
 

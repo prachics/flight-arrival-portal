@@ -8,6 +8,7 @@ import {
   signIn,
   summarySpare,
   test,
+  UNLISTED_AIRLINE,
 } from './fixtures';
 
 test('phone smoke: tap a suggestion, review and send, with no sideways scrolling', async ({
@@ -40,14 +41,14 @@ test('phone: fixing errors one by one never moves the field being fixed', async 
   guest,
 }) => {
   await signIn(page, guest);
-  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByRole('button', { name: 'Review flight details' }).click();
   const values = details();
   for (const [message, label, value] of [
-    ['Enter the airline', 'Airline', values.airline],
+    ['Enter the airline', 'Airline', UNLISTED_AIRLINE],
     ['Enter your flight number', 'Flight number', values.flightNumber],
     ['Enter your arrival date', 'Arrival date', values.arrivalDate],
     ['Enter your arrival time', 'Arrival time', values.arrivalTime],
-    ['Enter the number of people', 'Number of people', values.numOfGuests],
+    ['Enter the number of travelers', 'Number of travelers', values.numOfGuests],
   ] as const) {
     await page.getByRole('link', { name: message }).tap();
     const input = page.getByLabel(label, { exact: true });
