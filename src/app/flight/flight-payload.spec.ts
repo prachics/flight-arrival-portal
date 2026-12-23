@@ -26,6 +26,17 @@ describe('toPayload', () => {
     expect(typeof payload.numOfGuests).toBe('number');
   });
 
+  it('a listed airline typed by name or alias is sent by its listed name; codes and others as typed', () => {
+    const airline = (typed: string) => toPayload({ ...form, airline: typed }).airline;
+    expect(airline('delta')).toBe('Delta Air Lines');
+    expect(airline('Delta Airlines')).toBe('Delta Air Lines');
+    expect(airline('jet blue')).toBe('JetBlue');
+    expect(airline('AM')).toBe('AM'); // a code: "am" is usually the start of "American"
+    expect(airline('dl')).toBe('dl');
+    expect(airline(' Southwst ')).toBe('Southwst'); // no guessing at typos
+    expect(airline('Synthetic Charter Air')).toBe('Synthetic Charter Air');
+  });
+
   it('blank comments are omitted from the JSON body, not sent as ""', () => {
     expect(JSON.parse(JSON.stringify(toPayload({ ...form, comments: ' \n ' })))).not.toHaveProperty(
       'comments',

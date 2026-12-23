@@ -124,6 +124,16 @@ describe('flightWarnings (never errors)', () => {
     expect(warningsFor({})).toEqual([]);
   });
 
+  it('past date: before yesterday is an error only when today is given', () => {
+    expect(flightErrors({ ...valid, arrivalDate: '2027-01-08' }, TODAY)).toEqual([
+      { field: 'arrivalDate', message: "Arrival date can't be in the past" },
+    ]);
+    expect(flightErrors({ ...valid, arrivalDate: '2027-01-09' }, TODAY)).toEqual([]);
+    expect(flightErrors({ ...valid, arrivalDate: '2027-01-01' }, '2027-01-02')).toEqual([]);
+    expect(flightErrors({ ...valid, arrivalDate: '2026-12-30' }, '2027-01-01')).toHaveLength(1);
+    expect(warningsFor({ arrivalDate: '2027-01-08' })).toEqual([]); // the error, never both
+  });
+
   it('past date: the day before today warns, today does not', () => {
     expect(warningsFor({ arrivalDate: '2027-01-09' })).toEqual([
       'This date is in the past. Check your arrival date.',

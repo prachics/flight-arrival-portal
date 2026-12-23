@@ -141,15 +141,49 @@ describe('FlightPage', () => {
     );
   });
 
-  it('past dates stay selectable: no min or max on the date input, and a past date only warns', async () => {
-    expect(field('arrivalDate').hasAttribute('min')).toBe(false);
-    expect(field('arrivalDate').hasAttribute('max')).toBe(false);
+  it('past dates: before yesterday is refused, yesterday only warns (the destination may be a day behind)', async () => {
+    expect(field('arrivalDate').hasAttribute('min')).toBe(false); // the message explains, not the picker
     fillValid();
-    type('arrivalDate', '2000-01-01');
+    type('arrivalDate', '2098-05-30'); // "today" is 2098-06-01
+    continueButton().click();
+    await settle();
+    expect(summaryLinks()).toEqual(["Arrival date can't be in the past"]);
+
+    type('arrivalDate', '2098-05-31');
     continueButton().click();
     await settle();
     expect(heading().textContent).toBe('Review your flight details');
     expect(el.querySelector('.rows .wmsg')!.textContent).toContain('in the past');
+  });
+
+  it('a listed airline typed loosely is sent, and shown in the form, by its listed name', async () => {
+    fillValid();
+    type('airline', 'delta airlines');
+    continueButton().click();
+    await settle();
+    expect(summaryRows()[0]).toEqual(['Airline', 'Delta Air Lines']);
+    button('Change airline').click();
+    await settle();
+    expect(field('airline').value).toBe('Delta Air Lines');
+  });
+
+  it('a number-only flight with a listed airline offers the code, and changes nothing until chosen', async () => {
+    fillValid();
+    type('airline', 'Delta Air Lines');
+    type('flightNumber', '1234');
+    leave('flightNumber');
+    await settle();
+    expect(field('flightNumber').value).toBe('1234');
+    button('Use DL1234').click();
+    await settle();
+    expect(field('flightNumber').value).toBe('DL1234');
+    expect(document.activeElement).toBe(field('flightNumber'));
+    expect(el.querySelector('#flightNumber-warning')).toBeNull();
+
+    type('airline', 'Synthetic Charter Air'); // unlisted: the warning, no offer
+    type('flightNumber', '1234');
+    await settle();
+    expect(el.querySelector('#flightNumber-warning')!.textContent).not.toContain('Use');
   });
 
   it('empty Continue: lists every error in order, focuses the summary, prefixes the title, stays on the form', async () => {
@@ -415,7 +449,7 @@ describe('FlightPage', () => {
 
   it('a warning shows after leaving the field and does not block Continue', async () => {
     fillValid();
-    type('arrivalDate', '2098-05-01'); // before "today"
+    type('arrivalDate', '2098-05-31'); // the day before "today"
     await settle();
     expect(el.querySelector('#arrivalDate-warning')).toBeNull(); // not while still typing
 
@@ -821,7 +855,7 @@ describe('FlightPage', () => {
     it('each warning sits under its own row; the airline mismatch under the flight number', async () => {
       fillValid();
       type('airline', 'Delta');
-      type('arrivalDate', '2098-05-01');
+      type('arrivalDate', '2098-05-31');
       type('numOfGuests', '14');
       continueButton().click();
       await settle();

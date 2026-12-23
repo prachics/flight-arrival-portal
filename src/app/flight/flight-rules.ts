@@ -62,8 +62,19 @@ export function isRealDate(value: string): boolean {
   return year >= 1 && daysInMonth !== undefined && day >= 1 && day <= daysInMonth;
 }
 
-/** Hard errors, at most one per field, in form order. An empty list means the form can continue. */
-export function flightErrors(v: FlightFormValue): FieldMessage[] {
+/** "2027-01-10" → "2027-01-09". */
+function dayBefore(date: string): string {
+  const d = new Date(`${date}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - 1);
+  return d.toISOString().slice(0, 10);
+}
+
+/**
+ * Hard errors, at most one per field, in form order. An empty list means the form can continue.
+ * With `today` (the guest's local date), a date before yesterday is refused: the guest hasn't
+ * landed yet. Yesterday is allowed because the destination may be a day behind the guest.
+ */
+export function flightErrors(v: FlightFormValue, today?: string): FieldMessage[] {
   const errors: FieldMessage[] = [];
   const add = (field: FlightField, message: string) => errors.push({ field, message });
 
@@ -83,6 +94,8 @@ export function flightErrors(v: FlightFormValue): FieldMessage[] {
 
   if (!v.arrivalDate) add('arrivalDate', 'Enter your arrival date');
   else if (!isRealDate(v.arrivalDate)) add('arrivalDate', 'Arrival date must be a real date');
+  else if (today && v.arrivalDate < dayBefore(today))
+    add('arrivalDate', "Arrival date can't be in the past");
 
   if (!TIME.test(v.arrivalTime)) add('arrivalTime', 'Enter your arrival time');
 
@@ -104,7 +117,7 @@ export function flightErrors(v: FlightFormValue): FieldMessage[] {
  * date checks are advisory only.
  */
 export function flightWarnings(v: FlightFormValue, today: string): FieldMessage[] {
-  const invalid = new Set(flightErrors(v).map((e) => e.field));
+  const invalid = new Set(flightErrors(v, today).map((e) => e.field));
   const warnings: FieldMessage[] = [];
   const add = (field: FlightField, message: string) => {
     if (!invalid.has(field)) warnings.push({ field, message });

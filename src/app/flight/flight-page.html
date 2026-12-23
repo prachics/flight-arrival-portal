@@ -154,7 +154,14 @@
           @if (warningFor('flightNumber'); as message) {
             <p class="wmsg" id="flightNumber-warning">
               <svg class="i" aria-hidden="true"><use href="#warn" /></svg>
-              <span><span class="visually-hidden">Warning: </span>{{ message }}</span>
+              <span
+                ><span class="visually-hidden">Warning: </span>{{ message }}
+                @if (prefixed(); as suggestion) {
+                  <button type="button" class="link-btn inline" (click)="usePrefixed(suggestion)">
+                    Use {{ suggestion }}
+                  </button>
+                }
+              </span>
             </p>
           }
         </div>

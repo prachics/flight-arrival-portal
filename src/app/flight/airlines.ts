@@ -93,6 +93,20 @@ for (const airline of AIRLINES)
   for (const name of [airline.code, airline.name, ...(airline.aliases ?? [])])
     BY_KEY.set(airlineKey(name), airline);
 const BY_CODE = new Map(AIRLINES.map((a) => [a.code, a]));
+const BY_NAME = new Map<string, Airline>();
+for (const airline of AIRLINES)
+  for (const name of [airline.name, ...(airline.aliases ?? [])])
+    BY_NAME.set(airlineKey(name), airline);
+
+/**
+ * The listed name for an airline typed by its name or an alias ("delta", "Delta Airlines" →
+ * "Delta Air Lines"), so the API gets one spelling. Never from a code: "am" is more often the start
+ * of "American" than Aeroméxico. Anything else is undefined, and is sent as typed.
+ */
+export function listedAirlineName(value: string): string | undefined {
+  const key = airlineKey(value);
+  return key ? BY_NAME.get(key)?.name : undefined;
+}
 
 /** The listed airline a guest typed (by name, alias or code), or undefined for anything else. */
 export function findAirline(value: string): Airline | undefined {

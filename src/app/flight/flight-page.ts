@@ -33,8 +33,9 @@ import {
   formatArrivalDate,
   formatArrivalTime,
   localToday,
+  normalizeFlightNumber,
 } from './flight-rules';
-import { searchAirlines } from './airlines';
+import { findAirline, searchAirlines } from './airlines';
 import { FlightSubmission, readMarker } from './flight-submission';
 
 /**
@@ -179,6 +180,12 @@ export class FlightPage {
   }
   protected readonly commentsLength = computed(() => this.value().comments.trim().length);
   protected readonly airlineMatches = computed(() => searchAirlines(this.value().airline));
+  /** A number-only flight with a listed airline: the code it probably starts with ("DL1234"). */
+  protected readonly prefixed = computed(() => {
+    const airline = findAirline(this.value().airline);
+    const number = normalizeFlightNumber(this.value().flightNumber);
+    return airline && /^\d{1,4}[A-Z]?$/.test(number) ? airline.code + number : null;
+  });
 
   constructor() {
     this.form.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => this.recheck());
@@ -347,6 +354,12 @@ export class FlightPage {
     return `${count} ${n === 1 ? 'character' : 'characters'} ${left >= 0 ? 'left' : 'too many'}`;
   }
 
+  /** The guest takes the suggested code, so the flight number reads as on the booking. */
+  protected usePrefixed(flightNumber: string): void {
+    this.form.controls.flightNumber.setValue(flightNumber);
+    document.getElementById('flightNumber')?.focus(); // the button goes with the warning
+  }
+
   /** The travelers count after a stepper press, or null when that button does nothing. */
   protected guestStep(delta: 1 | -1): number | null {
     const text = this.value().numOfGuests.trim();
@@ -382,7 +395,9 @@ export class FlightPage {
     if (!this.attempted) return;
     const shown = new Set(this.errors().map((e) => e.field));
     if (left) shown.add(left);
-    this.errors.set(flightErrors(this.form.getRawValue()).filter((e) => shown.has(e.field)));
+    this.errors.set(
+      flightErrors(this.form.getRawValue(), this.today).filter((e) => shown.has(e.field)),
+    );
     this.title.setTitle(this.errors().length ? `Error: ${FLIGHT_TITLE}` : FLIGHT_TITLE);
   }
 
@@ -390,7 +405,7 @@ export class FlightPage {
     const value = this.form.getRawValue();
     this.attempted = true;
     this.form.markAllAsTouched();
-    this.errors.set(flightErrors(value));
+    this.errors.set(flightErrors(value, this.today));
 
     this.summaryOpen.set(this.errors().length > 0);
     if (this.errors().length) {
@@ -408,7 +423,11 @@ export class FlightPage {
       );
       return;
     }
-    this.payload.set(toPayload(value));
+    const payload = toPayload(value);
+    // A listed airline is sent by its listed name; show the same in the form for Back or Change.
+    if (payload.airline !== value.airline.trim())
+      this.form.controls.airline.setValue(payload.airline);
+    this.payload.set(payload);
     this.openReview();
   }
 
