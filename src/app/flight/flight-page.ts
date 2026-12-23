@@ -19,6 +19,7 @@ import { Title } from '@angular/platform-browser';
 import { Router } from '@angular/router';
 import { map } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
+import { FLIGHT_TITLE, pageTitle } from '../page-title';
 import { FlightInfoPayload, toPayload } from './flight-payload';
 import {
   FieldMessage,
@@ -45,9 +46,6 @@ function fitBelow(list: HTMLElement, input: HTMLElement): void {
   list.style.maxHeight = `${Math.round(Math.min(264, Math.max(140, room)))}px`;
 }
 
-/** Page title: what this screen is, then the site name. */
-const pageTitle = (screen: string) => `${screen} – Flight Arrival Details`;
-export const FLIGHT_TITLE = pageTitle('Your arrival flight');
 export const REVIEW_TITLE = pageTitle('Check your details');
 export const SENDING_TEXT = 'Sending your details. Please keep this page open.';
 

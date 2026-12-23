@@ -6,7 +6,8 @@ import { provideRouter } from '@angular/router';
 import { FakeAuthBackend } from '../../testing/fake-auth-backend';
 import { AUTH_BACKEND } from '../auth/auth-backend';
 import { AuthService } from '../auth/auth.service';
-import { FLIGHT_TITLE, FlightPage, REVIEW_TITLE } from './flight-page';
+import { FLIGHT_TITLE } from '../page-title';
+import { FlightPage, REVIEW_TITLE } from './flight-page';
 
 describe('FlightPage', () => {
   let fixture: ComponentFixture<FlightPage>;

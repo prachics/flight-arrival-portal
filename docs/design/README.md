@@ -142,6 +142,10 @@ One request at a time: submit and Sign out are disabled while it is in flight. N
   - `in-progress` → **Uncertain**, never the form, so a refresh doesn't quietly lead to a resubmission. This works only when the browser allows session storage (see below).
 - Trade-off: flight details are never stored. After a refresh, the uncertain screen has no summary, and Try again opens an empty form; the guest must complete it and pass review again. An empty review is never shown.
 - If storage is blocked or full, the marker is skipped and sending still works; the in-memory state still allows only one request at a time. A malformed or unreadable marker counts as none. **Then a reload shows the empty form again, with no duplicate warning**, and no screen claims otherwise: the app never says a reload is safe, and the uncertain screen states the duplicate risk before the guest can reload.
+- **The flight page's code downloads on demand** (it is not in the first download). Sign-in starts the download alongside the sign-in request; a restored session downloads it on arrival. If it fails (offline, a flaky network, or a tab left open across a deploy, whose old file no longer exists):
+  - Online, the first time: one automatic reload to the same address, which fetches the current files. The sessionStorage key `page-load-reloaded` records it and is removed once the page has loaded. It is not under `fap.`, so sign-out cleanup leaves it alone.
+  - Offline, storage blocked (the reload could not be counted), or failing again while that key is set: the **Page didn't load** screen, heading focused, with a manual Reload page button. No automatic reload, so it can never loop.
+  - Nothing typed can be lost: the form never appeared. The guest stays signed in (session persistence survives a reload in the same tab).
 - **Client-side protection is not idempotency.** The marker, the single in-flight request and the disabled buttons only prevent accidental resubmission in this tab. A new tab, another device, or signing out and back in can send the same details again. Only the server can deduplicate, and the assessment API offers no idempotency key, so none is added.
 
 ## Representative contact
@@ -231,6 +235,7 @@ Tone: short, calm and actionable, for guests who are not technical. No status co
 - Service problem, token missing (nothing sent): "Submissions aren't available right now" · "This is a problem on our side, and nothing was sent. Please contact your vacation representative."
 - Service problem, 401/403 (the request was sent): "There's a problem with our service" · "This isn't caused by anything you entered. Please contact your vacation representative to check whether your details were received."
 - Already submitted: "Already submitted" · "Submitted {Ddd, Mon D} at {h:mm AM/PM}" · "There's nothing else you need to do. If something is wrong, contact your vacation representative." · button "Sign out"
+- Page didn't load (the flight page's code failed to download; see Refresh and navigation): "This page didn't finish loading" · "Check your internet connection, then reload the page. You'll stay signed in." · button "Reload page". Tab title "Page didn't load – Flight Arrival Details". No progress steps.
 
 **Demo builds** (development and uat only)
 

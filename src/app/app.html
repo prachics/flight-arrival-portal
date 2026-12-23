@@ -21,5 +21,19 @@
       <p role="status">Checking your sign-in…</p>
     </div>
   }
-  <router-outlet (activate)="cdr.detectChanges()" />
+  @if (pageLoad.failedUrl(); as url) {
+    <!-- The page's code could not be downloaded (see PageLoad); only a reload can fetch it again. -->
+    <div class="card">
+      <div class="alert info">
+        <svg class="i" aria-hidden="true"><use href="#alert" /></svg>
+        <div>
+          <h1 tabindex="-1" #loadError>This page didn't finish loading</h1>
+          <p>Check your internet connection, then reload the page. You'll stay signed in.</p>
+        </div>
+      </div>
+      <button type="button" class="btn primary" (click)="pageLoad.open(url)">Reload page</button>
+    </div>
+  } @else {
+    <router-outlet (activate)="cdr.detectChanges()" />
+  }
 </main>

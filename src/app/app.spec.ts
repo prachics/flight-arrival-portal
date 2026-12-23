@@ -6,6 +6,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { FakeAuthBackend } from '../testing/fake-auth-backend';
 import { App } from './app';
+import { routerFeatures } from './app.config';
 import { routes } from './app.routes';
 import { AUTH_BACKEND } from './auth/auth-backend';
 import { FlightSubmission } from './flight/flight-submission';
@@ -35,7 +36,7 @@ describe('App: sign-in and protected route', () => {
     TestBed.configureTestingModule({
       providers: [
         { provide: AUTH_BACKEND, useValue: fake },
-        provideRouter(routes),
+        provideRouter(routes, ...routerFeatures),
         provideLocationMocks(),
         provideHttpClient(),
         provideHttpClientTesting(),

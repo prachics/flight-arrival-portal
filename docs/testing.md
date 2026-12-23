@@ -156,6 +156,45 @@ A row is marked passed only after it has actually been performed. "Local" means 
 | P9  | Summary box after fixes      | On desktop and iPhone, Continue with an empty form; fix each field from the summary links | The box shrinks to one line; the field you are typing in doesn't jump                                           | Desktop confirmed 2026-12-22 (local, Chrome): box 182 → 56 px, one line; spare space given back (0 px); the page scrolled 126 px, so the field stayed at 389 px. iPhone not run                                                                                                                      |
 | P10 | Typing after sign-out        | Sign in, Sign out, then type or autofill at once                                          | Nothing typed or autofilled is cleared                                                                          | Typing confirmed 2026-12-22 (local, Chrome): typed as soon as sign-in appeared, the email was kept, and signing in again worked. Autofill not run                                                                                                                                                    |
 
+### UX polish, B0: lazy loading the flight page
+
+The flight page (with Angular Aria) is a lazy route. Sign-in starts its download alongside the sign-in request. A failed download reloads once, then shows a "Page didn't load" screen with a manual Reload page button (`src/app/page-load.ts`).
+
+| Test                                                                                                                                        | Where                     |
+| ------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
+| Chunk errors recognized in Chrome, Firefox and Safari wording; other errors left to the router                                              | `page-load.spec.ts`       |
+| Online: one reload to the failed address, recorded; failing again: the screen, never a second reload; offline or storage blocked: no reload | `page-load.spec.ts`       |
+| The record is removed once the page has loaded                                                                                              | `page-load.spec.ts`       |
+| With the app's router settings: a failed page resolves to `false` (never a sign-in error); screen focused; Reload page works                | `page-load.spec.ts`       |
+| Browser: the form's code is not in the first download, is fetched when sign-in starts, and again after a refresh                            | `e2e/page-load.spec.ts`   |
+| Browser: a tab left open across a deploy (the file is answered with HTML, as Firebase does): one reload, then the form                      | `e2e/page-load.spec.ts`   |
+| Browser: a download that keeps failing: one reload, the focused screen, no other reload; Reload page recovers                               | `e2e/page-load.spec.ts`   |
+| Existing: sign-in, direct visit while signed out, refresh, sign-out and a second guest, heading focus, typing after sign-out                | `app.spec.ts`, `e2e/*.ts` |
+
+**Results:** 2026-12-22, 238 of 238 unit tests, 19 of 19 browser tests locally (desktop and phone), 57 of 57 with `CI=1 --repeat-each=3`. Lint clean; Prettier clean for every changed file (`docs/design/mockup.html` was already unformatted and is untouched). Each new protection was removed once to confirm a test fails: the flight page back in the first download (browser test fails), no reload record (2 unit tests and the browser test fail), a failed navigation throwing again (2 unit tests fail); files restored afterwards. GitHub CI: not yet run.
+
+**Builds:**
+
+| Build      | Initial before | Initial now                    | Flight page (lazy)  | Total     |
+| ---------- | -------------- | ------------------------------ | ------------------- | --------- |
+| production | 499.32 kB      | 438.36 kB (114.61 kB transfer) | 64.43 kB (16.40 kB) | 502.79 kB |
+| uat        | 500.23 kB      | 439.26 kB (114.90 kB transfer) | 64.43 kB (16.41 kB) | 503.69 kB |
+
+The 500 kB budget is unchanged; the uat warning is gone. Release scan (every file in the production output, lazy file included): the real endpoint is present; no mock, demo, e2e, emulator, `demo-api-key`, `example.test` or synthetic-password text. CI now scans for the same list.
+
+#### Manual checks (UAT preview)
+
+A row is marked passed only after it has actually been performed.
+
+| #   | Check                | Steps                                                                                                                       | Expected                                                                       | Result  |
+| --- | -------------------- | --------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ | ------- |
+| L1  | Download on sign-in  | DevTools → Network, filter JS. Open sign-in, then sign in                                                                   | The form's file (`chunk-…`, about 16 kB) appears only after Sign in            | Not run |
+| L2  | Refresh and sign-out | On the form, reload. Then sign out and sign in again                                                                        | The form opens each time; focus on its heading after sign-in                   | Not run |
+| L3  | Failed download      | DevTools → Network → right-click the form's file → Block request URL. Sign out, sign in. Then unblock and press Reload page | One reload, then "This page didn't finish loading"; Reload page opens the form | Not run |
+| L4  | iPhone Safari        | Sign in on the preview                                                                                                      | The form opens                                                                 | Not run |
+
+Offline before the form's file arrives is covered by a unit test only: going offline in DevTools would also stop the sign-in request.
+
 ## Manual acceptance: sign-in (UAT preview)
 
 Run in a private window on the preview URL. Record the date, browser and result for each row. A row is marked passed only after it has actually been performed.
