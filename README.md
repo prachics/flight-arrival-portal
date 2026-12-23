@@ -1,55 +1,75 @@
 # Flight Arrival Details
 
-A web app where vacation guests sign in and share the flight they arrive on: airline, flight number, arrival date and time, number of travelers and optional comments. They review the details, send them, and get a clear result with a next step.
+[![CI](https://github.com/prachics/flight-arrival-portal/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/prachics/flight-arrival-portal/actions/workflows/ci.yml)
 
-Built with Angular and Firebase by Prachi Saibewar as a coding assessment for Monster Reservations Group. It is not an official Monster service.
+A web application for vacation guests to submit their arrival flight details for airport transportation. Built as a coding assessment for Monster Reservations Group. It is not an official Monster service.
 
-## Live demo
+- **Live application:** https://flight-arrival-portal.web.app
+- **Sandbox:** https://flight-arrival-portal--uat-wagiswjx.web.app
+- **Stack:** Angular, TypeScript, Firebase Authentication, Firebase Hosting, Vitest and Playwright.
 
-**https://flight-arrival-portal.web.app**. The sign-in details are in the delivery email.
+## Screenshots
 
-1. Sign in.
-2. Enter a flight, then select **Review flight details**.
-3. Check the summary (use **Change** to correct a row), then select **Confirm and send**.
+| Sign in                                                                 | Flight details                                                                          |
+| ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| <img src="docs/screenshots/sign-in.png" width="400" alt="Sign-in page"> | <img src="docs/screenshots/flight-form.png" width="400" alt="Flight details form">      |
+| **Review**                                                              | **Confirmation**                                                                        |
+| <img src="docs/screenshots/review.png" width="400" alt="Review page">   | <img src="docs/screenshots/success-phone.png" width="180" alt="Confirmation on mobile"> |
 
-The live site sends real submissions to the assessment API. To try the failure screens without sending anything, run it locally (below) and add `?mock=reject` to the flight page address after signing in.
+## Try it
 
-| Sign in                                       | Flight details                                           | Review                                      | Result (phone)                                                   |
-| --------------------------------------------- | -------------------------------------------------------- | ------------------------------------------- | ---------------------------------------------------------------- |
-| ![Sign-in page](docs/screenshots/sign-in.png) | ![Flight details form](docs/screenshots/flight-form.png) | ![Review page](docs/screenshots/review.png) | ![Success screen on a phone](docs/screenshots/success-phone.png) |
+1. Sign in using the credentials provided in the delivery email.
+2. Enter your flight information and review the details.
+3. Confirm and send.
 
-## How it works
+The live application contacts the assessment API. Use the sandbox for repeated submissions and failure testing.
 
-- **Sign-in:** Firebase Authentication with email and password. Accounts are created in advance, sign-up is disabled, and the flight page is open only to signed-in users.
-- **Form:** typed Reactive Forms with validation, airline suggestions, and warnings for details that are often wrong (a flight number that doesn't match the airline, a large group). Nothing is stored except a per-tab marker of the result.
-- **Submission:** one `POST` to the assessment API with the `token` and `candidate` headers and the exact contract body. Only HTTP 2xx with the body `true` counts as success. Rejections, errors, timeouts and being offline each get their own screen.
+After signing into the sandbox, append `?mock=reject`, `?mock=timeout`, `?mock=invalid` or `?mock=server` to `/flight` to simulate different outcomes. Additional scenarios include `refused`, `network` and `malformed`.
 
-Decisions: [architecture.md](docs/architecture.md) · Security: [security.md](docs/security.md) · Design and copy: [design/README.md](docs/design/README.md) · Tests: [testing.md](docs/testing.md)
+## Features
 
-## Security
+- Firebase authentication and protected routes.
+- Guided flight entry with airline suggestions and validation.
+- Review and correction before submission.
+- Clear success, rejection and uncertain-result handling.
+- Duplicate-submission safeguards and responsive, accessible design.
 
-- **The challenge token is not secret in the deployed app.** The browser calls the API directly, because the assessment provides no backend. So the token is in the JavaScript bundle and the request headers. It is kept out of Git.
-- Firebase Authentication protects the app's screens, not the API. A production version would send submissions through a server function that checks the sign-in and holds the token in a secret manager.
-- The Firebase web `apiKey` in the source is public by design, and it is restricted to this site's domains.
+## Local development
 
-## Run locally
-
-Needs Node 22.22.3 or later (`.nvmrc`).
+Use the Node version specified in `.nvmrc`.
 
 ```bash
+nvm use
 npm ci
-npm start           # http://localhost:4200, mock mode: nothing is sent
-npm run test:ci     # unit tests
-npm run e2e         # browser tests (run `npx playwright install chromium` once first)
+npm start
 ```
 
-Sign-in uses the real Firebase project, so you need an account from the project owner. In mock mode, `?mock=<name>` picks the answer: `reject`, `invalid`, `refused`, `server`, `network`, `timeout` or `malformed`.
-
-**Production build:** copy `src/environments/challenge.local.example.ts` to `challenge.local.ts` (gitignored), add the token, then run `npm run build:prod`.
+Open http://localhost:4200. Local development uses mock submissions and requires an existing Firebase account.
 
 ## Testing
 
-265 unit tests and 27 browser tests (desktop, phone and mock mode, against the Firebase Auth Emulator). CI runs them on every pull request, along with lint and both builds, and checks that the production bundle contains no mock or test code. One live submission on 2026-12-23 returned HTTP 200 with `true`.
+```bash
+npm run lint
+npm run test:ci
+npx playwright install chromium
+npm run e2e
+```
+
+The test suite includes 272 unit and component tests and 27 browser tests. CI runs lint, automated tests, builds and production bundle checks.
+
+A live API submission from a local production-configured build returned HTTP 200 with `true`.
+
+## Trade-offs and future improvements
+
+The application calls the supplied API directly. The assessment token is excluded from Git but remains visible in the deployed browser bundle. Authentication protects the form, and duplicate protection is limited to the browser tab.
+
+For a production system, I would introduce server-side API integration, reservation-bound authentication and server-side duplicate protection.
+
+## Documentation
+
+- [Architecture](docs/architecture.md)
+- [Security](docs/security.md)
+- [Testing](docs/testing.md)
 
 ## AI assistance
 

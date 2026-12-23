@@ -128,7 +128,7 @@ export class FlightPage {
   protected readonly showSteps = computed(() => !NO_STEPS.includes(this.step()));
   /** Read by the polite live region: "Sending…", then the outcome heading. */
   protected readonly announcement = signal('');
-  /** Set after a sent attempt without a confirmed success: review then warns about duplicates. */
+  /** Set after a sent attempt that may have been recorded (not success or `false`): review warns. */
   protected readonly retryWarning = signal(false);
   protected readonly submittedAt = signal('');
   protected readonly copyStatus = signal('');
@@ -491,9 +491,11 @@ export class FlightPage {
     this.announcement.set(SENDING_TEXT);
     const { outcome } = await this.submission.submit(payload);
     if (outcome === 'busy' || outcome === 'discarded') return;
-    // Same rule as the refresh marker: anything sent and not confirmed may have been recorded.
+    // Same rule as the refresh marker: anything sent and not confirmed may have been recorded. A
+    // rejection (2xx `false`) leaves it as it was, so an earlier unresolved attempt still warns.
     if (outcome === 'success') this.retryWarning.set(false);
-    else if (outcome !== 'offline' && outcome !== 'no-token') this.retryWarning.set(true);
+    else if (outcome !== 'offline' && outcome !== 'no-token' && outcome !== 'rejected')
+      this.retryWarning.set(true);
     this.show(outcome);
   }
 

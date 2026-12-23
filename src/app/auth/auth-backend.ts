@@ -22,7 +22,7 @@ export interface AuthBackend {
 }
 
 /**
- * Session-scoped sign-in (ADR-001): survives a page refresh in the same tab,
+ * Session-scoped sign-in (docs/architecture.md, Decisions): survives a page refresh in the same tab,
  * ends when the tab or window closes. Protects guests on shared devices.
  */
 export const authOptions = { persistence: browserSessionPersistence };

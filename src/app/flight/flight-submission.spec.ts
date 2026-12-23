@@ -90,7 +90,7 @@ describe('FlightSubmission', () => {
     });
   });
 
-  describe('classify: only a 2xx JSON true is success (conservative until Issue 8)', () => {
+  describe('classify: only a 2xx JSON true is success', () => {
     it.each([
       [200, 'true', 'success'],
       [201, 'true', 'success'],
@@ -202,7 +202,6 @@ describe('FlightSubmission', () => {
     });
 
     it.each([
-      ['rejected', 'false', 200],
       ['failed', '', 400],
       ['refused', '', 401],
       ['uncertain', '', 500],
@@ -215,6 +214,54 @@ describe('FlightSubmission', () => {
         expect(marker().status).toBe('in-progress');
       },
     );
+
+    describe('after a rejection (2xx false)', () => {
+      const earlier = { uid: 'uid-1', status: 'in-progress', at: '2026-12-22T10:00:00.000Z' };
+      const blocked = (method: 'setItem' | 'removeItem') =>
+        vi.spyOn(Storage.prototype, method).mockImplementation(() => {
+          throw new DOMException('blocked', 'SecurityError');
+        });
+      const reject = async () => {
+        const result = service.submit(payload);
+        http.expectOne(CHALLENGE_URL).flush('false');
+        expect((await result).outcome).toBe('rejected');
+      };
+
+      it('a first attempt leaves no marker: the answer was "not accepted"', async () => {
+        await reject();
+        expect(marker()).toBeNull();
+      });
+
+      it('an earlier timed-out attempt stays marked', async () => {
+        vi.useFakeTimers();
+        const first = service.submit(payload);
+        http.expectOne(CHALLENGE_URL);
+        await vi.advanceTimersByTimeAsync(TIMEOUT_MS);
+        expect((await first).outcome).toBe('uncertain');
+        const timedOut = marker();
+
+        await reject();
+        expect(marker()).toEqual(timedOut); // still in-progress, with the first attempt's time
+      });
+
+      it('an unresolved attempt from before a reload stays marked, unchanged', async () => {
+        sessionStorage.setItem(MARKER_KEY, JSON.stringify(earlier));
+        await reject();
+        expect(marker()).toEqual(earlier);
+      });
+
+      it('blocked storage: removing the marker fails quietly', async () => {
+        blocked('removeItem');
+        await reject();
+      });
+
+      it('blocked storage: putting back the earlier marker fails quietly', async () => {
+        sessionStorage.setItem(MARKER_KEY, JSON.stringify(earlier));
+        blocked('setItem');
+        await reject();
+        expect(marker()).toEqual(earlier);
+      });
+    });
 
     it('readMarker ignores other users, malformed values and blocked storage', () => {
       const store = (value: string) => sessionStorage.setItem(MARKER_KEY, value);
@@ -254,6 +301,18 @@ describe('FlightSubmission', () => {
       const result = service.submit(payload);
       fake.emit(uid); // AuthService clears the previous guest's data
       http.expectOne(CHALLENGE_URL).flush('true');
+      expect(await result).toEqual({ outcome: 'discarded' });
+      expect(sessionStorage.getItem(MARKER_KEY)).toBeNull();
+    });
+
+    it('a rejection after sign-out does not put back the earlier marker', async () => {
+      sessionStorage.setItem(
+        MARKER_KEY,
+        JSON.stringify({ uid: 'uid-1', status: 'in-progress', at: '2026-12-22T10:00:00.000Z' }),
+      );
+      const result = service.submit(payload);
+      fake.emit(null);
+      http.expectOne(CHALLENGE_URL).flush('false');
       expect(await result).toEqual({ outcome: 'discarded' });
       expect(sessionStorage.getItem(MARKER_KEY)).toBeNull();
     });

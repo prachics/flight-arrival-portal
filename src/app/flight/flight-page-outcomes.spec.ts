@@ -245,10 +245,10 @@ describe('FlightPage: submission and outcomes', () => {
 
   describe('not accepted and failed keep every entry for editing', () => {
     it.each([
-      ['2xx false', 'false', 200, 'Your details were not accepted'],
-      ['400', '', 400, "We couldn't complete your submission"],
-      ['422', '', 422, "We couldn't complete your submission"],
-    ])('%s', async (_, body, status, text) => {
+      ['2xx false', 'false', 200, 'Your details were not accepted', false],
+      ['400', '', 400, "We couldn't complete your submission", true],
+      ['422', '', 422, "We couldn't complete your submission", true],
+    ])('%s', async (_, body, status, text, mayBeRecorded) => {
       await create();
       await toReview();
       await confirm();
@@ -266,11 +266,19 @@ describe('FlightPage: submission and outcomes', () => {
       expect(field('airline').value).toBe('American Airlines');
       expect(field('flightNumber').value).toBe('aa1234');
 
-      // Sent but not confirmed, so the retry review acknowledges the earlier attempt.
+      // A 400/422 may have been recorded, so the retry review acknowledges the earlier attempt.
+      // `false` answered "not accepted": review is the normal one.
       el.querySelector<HTMLButtonElement>('button[type=submit]')!.click();
       await settle();
-      expect(el.querySelector('.lead')!.textContent).toContain("You've already tried");
-      expect(el.querySelector('.alert.warning')!.textContent).toContain('may be sent twice');
+      const lead = el.querySelector('.lead')!.textContent!;
+      const warning = el.querySelector('.alert.warning')?.textContent ?? '';
+      if (mayBeRecorded) {
+        expect(lead).toContain("You've already tried");
+        expect(warning).toContain('may be sent twice');
+      } else {
+        expect(lead).toContain('Check that these details match your booking.');
+        expect(warning).toBe('');
+      }
     });
   });
 
@@ -432,6 +440,43 @@ describe('FlightPage: submission and outcomes', () => {
       await create({ marker: { uid: 'uid-2', status: 'submitted', at: new Date().toISOString() } });
       expect(headingText()).toBe('Your arrival flight');
     });
+
+    it('a rejection, then a reload: the empty form, and review has no duplicate warning', async () => {
+      await create();
+      await toReview();
+      await confirm();
+      await answer('false');
+      expect(headingText()).toBe('Your details were not accepted');
+
+      await reload();
+      expect(headingText()).toBe('Your arrival flight');
+      expect(field('airline').value).toBe('');
+      await toReview();
+      expect(el.querySelector('.alert.warning')).toBeNull();
+    });
+
+    it('an uncertain attempt, then a rejection: the warning stays, and a reload shows not confirmed', async () => {
+      await create();
+      await toReview();
+      await confirm();
+      await answer('', 500);
+      button('Review and try again')!.click();
+      await settle();
+      await confirm();
+      await answer('false');
+      expect(headingText()).toBe('Your details were not accepted');
+
+      button('Edit details')!.click();
+      await settle();
+      el.querySelector<HTMLButtonElement>('button[type=submit]')!.click();
+      await settle();
+      expect(el.querySelector('.alert.warning')!.textContent).toContain(
+        'Your earlier attempt may have been received',
+      );
+
+      await reload();
+      expect(headingText()).toBe("We couldn't confirm that your details were received.");
+    });
   });
 
   it.each([
@@ -478,7 +523,7 @@ describe('FlightPage: submission and outcomes', () => {
       http.expectNone(CHALLENGE_URL);
     });
 
-    it('after a rejection, Back shows the form; Forward shows review with the earlier-attempt warning', async () => {
+    it('after a rejection, Back shows the form; Forward shows review without the earlier-attempt warning', async () => {
       await create();
       await toReview();
       await confirm();
@@ -490,9 +535,7 @@ describe('FlightPage: submission and outcomes', () => {
       location().forward();
       await settle();
       expect(headingText()).toBe('Review your flight details');
-      expect(el.querySelector('.alert.warning')!.textContent).toContain(
-        'Your earlier attempt may have been received',
-      );
+      expect(el.querySelector('.alert.warning')).toBeNull();
       http.expectNone(CHALLENGE_URL);
     });
   });
