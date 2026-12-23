@@ -1,56 +1,117 @@
 # Flight Arrival Details
 
-A web app where vacation guests sign in and share the flight they arrive on: airline, flight number, arrival date and time, number of travelers and optional comments. They review the details, send them, and get a clear result with a next step.
+[![CI](https://github.com/prachics/flight-arrival-portal/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/prachics/flight-arrival-portal/actions/workflows/ci.yml)
 
-Built with Angular and Firebase by Prachi Saibewar as a coding assessment for Monster Reservations Group. It is not an official Monster service.
+Vacation guests sign in and share the flight they arrive on. The app guides them through the details that are most often entered wrong, shows exactly what will be sent, and gives an honest result with a clear next step.
 
-## Live demo
+Built by Prachi Saibewar with Angular and Firebase as a coding assessment for Monster Reservations Group.
 
-**https://flight-arrival-portal.web.app**. The sign-in details are in the delivery email.
+**Live app:** https://flight-arrival-portal.web.app · **Sandbox (nothing is sent):** https://flight-arrival-portal--uat-wagiswjx.web.app
 
-1. Sign in.
-2. Enter a flight, then select **Review flight details**.
-3. Check the summary (use **Change** to correct a row), then select **Confirm and send**.
+**Stack:** Angular 22 (standalone components, signals, typed Reactive Forms, Angular Aria) · TypeScript (strict) · Firebase Authentication and Hosting · Vitest · Playwright · GitHub Actions
 
-The live site sends real submissions to the assessment API. To try the failure screens without sending anything, run it locally (below) and add `?mock=reject` to the flight page address after signing in.
+## The problem
 
-| Sign in                                       | Flight details                                           | Review                                      | Result (phone)                                                   |
-| --------------------------------------------- | -------------------------------------------------------- | ------------------------------------------- | ---------------------------------------------------------------- |
-| ![Sign-in page](docs/screenshots/sign-in.png) | ![Flight details form](docs/screenshots/flight-form.png) | ![Review page](docs/screenshots/review.png) | ![Success screen on a phone](docs/screenshots/success-phone.png) |
+Arrival details go wrong in predictable ways: the departure date instead of the arrival date after an overnight flight, the first leg of a connection instead of the last, a flight number that belongs to a different airline, a time in the wrong time zone. Each mistake has to be noticed and followed up before the guest lands. A guest who is told their details were received when they were not is worse off than one who is told to check.
+
+This app prevents those mistakes where the guest types, and only says the details were received when the API confirms it.
+
+## Reviewer quick start
+
+1. Open the [live app](https://flight-arrival-portal.web.app) and sign in with an account from the delivery email.
+2. Enter a flight and select **Review flight details**. To see a warning, try American Airlines with flight DL1234.
+3. Check the summary, use **Change** to correct a row, then select **Confirm and send**.
+
+The live app sends a real submission to the assessment API. After a success, reloading or reopening the flight page in that tab shows **Already submitted**: a marker kept for the browser tab prevents an accidental second send. Signing out clears it. **For repeated submissions and the failure screens, use the sandbox.**
+
+## Sandbox: failure screens without sending anything
+
+The sandbox is the UAT build on a Firebase preview channel. It uses the same accounts, shows a "Demo mode" banner and answers every submission with an in-browser mock, so nothing reaches the assessment API.
+
+Sign in first, then add `?mock=<name>` to the flight page address, for example `https://flight-arrival-portal--uat-wagiswjx.web.app/flight?mock=reject`. Signing in drops query parameters; after that, the parameter stays through review. To try another scenario after a result, sign out and sign in again.
+
+| `?mock=`    | Mock answer                                 | Screen                                              |
+| ----------- | ------------------------------------------- | --------------------------------------------------- |
+| _(none)_    | 200 `true`                                  | Flight details received                             |
+| `reject`    | 200 `false`                                 | Your details were not accepted                      |
+| `invalid`   | 400                                         | We couldn't complete your submission                |
+| `refused`   | 401                                         | There's a problem with our service                  |
+| `server`    | 500                                         | We couldn't confirm that your details were received |
+| `network`   | No connection                               | We couldn't confirm that your details were received |
+| `timeout`   | No answer; the app stops waiting after 20 s | We couldn't confirm that your details were received |
+| `malformed` | 200 with an HTML body                       | We couldn't confirm that your details were received |
+
+To see the offline screen, turn off the network (or choose Offline in the browser's developer tools) before **Confirm and send**.
+
+The sandbox is a preview channel, which expires at most 30 days after its last deploy. If the link has expired, `npm start` runs the same mock mode locally.
+
+## Screenshots
+
+| Sign in                                                                                              | Flight details                                                                             |
+| ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| <img src="docs/screenshots/sign-in.png" alt="Sign-in page" width="400">                              | <img src="docs/screenshots/flight-form.png" alt="Flight details form" width="400">         |
+| **Review**                                                                                           | **Result on a phone**                                                                      |
+| <img src="docs/screenshots/review.png" alt="Review page with a Change link on each row" width="400"> | <img src="docs/screenshots/success-phone.png" alt="Success screen on a phone" width="180"> |
+
+## Key capabilities
+
+- **Guidance where mistakes happen.** Hints for the last flight of a connection, the arrival date after an overnight flight and local arrival time. Dates before yesterday are refused. Soft warnings for yesterday, a date more than a year away, a large group and an unusual flight number never block a real edge case.
+- **Airline suggestions and flight-number checks.** 48 airlines with their IATA codes. A warning when the flight number's code belongs to another airline, and **Use DL1234** when a listed airline is typed with only the number. Any airline name is still accepted.
+- **Review before sending.** Exactly what will be sent, with the weekday and local time spelled out, and a Change link on every row.
+- **Honest outcomes.** Only HTTP 2xx with the body `true` counts as received. A rejection, an error, a timeout and being offline each get their own screen, keep every entry and say what to do next.
+- **No accidental resubmission.** One request at a time, no automatic retries, a refresh marker, and browser Back and Forward never send again.
+- **Accessible on any device.** Designed to WCAG 2.2 AA (not a formal audit): error summary with links, focus on each new heading, screen-reader announcements. Checked with keyboard only, VoiceOver on iOS and macOS, at 320 px and at 200 % zoom.
+- **Private by default.** Accounts are created in advance with sign-up disabled, the session ends with the tab, and flight details stay in page memory only.
 
 ## How it works
 
-- **Sign-in:** Firebase Authentication with email and password. Accounts are created in advance, sign-up is disabled, and the flight page is open only to signed-in users.
-- **Form:** typed Reactive Forms with validation, airline suggestions, and warnings for details that are often wrong (a flight number that doesn't match the airline, a large group). Nothing is stored except a per-tab marker of the result.
-- **Submission:** one `POST` to the assessment API with the `token` and `candidate` headers and the exact contract body. Only HTTP 2xx with the body `true` counts as success. Rejections, errors, timeouts and being offline each get their own screen.
+A single-page Angular app on Firebase Hosting, with no server code. Firebase Authentication signs guests in, and the route guards wait for a saved session before deciding which page to show. The browser posts the contract body straight to the assessment API with the `token` and `candidate` headers. One small service sends the request, stops waiting after 20 seconds, never retries and classifies the answer. The development, UAT, browser-test and production builds differ only in configuration, and only production can reach the assessment API.
 
-Decisions: [architecture.md](docs/architecture.md) · Security: [security.md](docs/security.md) · Design and copy: [design/README.md](docs/design/README.md) · Tests: [testing.md](docs/testing.md)
-
-## Security
-
-- **The challenge token is not secret in the deployed app.** The browser calls the API directly, because the assessment provides no backend. So the token is in the JavaScript bundle and the request headers. It is kept out of Git.
-- Firebase Authentication protects the app's screens, not the API. A production version would send submissions through a server function that checks the sign-in and holds the token in a secret manager.
-- The Firebase web `apiKey` in the source is public by design, and it is restricted to this site's domains.
+Diagrams, environments, trust boundaries and the data lifecycle: [docs/architecture.md](docs/architecture.md).
 
 ## Run locally
 
-Needs Node 22.22.3 or later (`.nvmrc`).
+Needs Node 22.22.3 or later (`.nvmrc` pins 22.23.2) and npm 10. Signing in uses the real Firebase project, so you need one of its accounts; the reviewer accounts work on `localhost:4200`.
 
 ```bash
 npm ci
-npm start           # http://localhost:4200, mock mode: nothing is sent
-npm run test:ci     # unit tests
-npm run e2e         # browser tests (run `npx playwright install chromium` once first)
+npm start                         # http://localhost:4200, mock mode: nothing is sent
+npm run lint
+npm run test:ci                   # unit and component tests
+npx playwright install chromium   # once, for the browser tests
+npm run e2e                       # browser tests, using the Firebase Auth Emulator
 ```
 
-Sign-in uses the real Firebase project, so you need an account from the project owner. In mock mode, `?mock=<name>` picks the answer: `reject`, `invalid`, `refused`, `server`, `network`, `timeout` or `malformed`.
-
-**Production build:** copy `src/environments/challenge.local.example.ts` to `challenge.local.ts` (gitignored), add the token, then run `npm run build:prod`.
+`npm start` uses the same mock scenarios as the sandbox. A production build needs the challenge token and is made only by the owner; see [Release and rollback](docs/architecture.md#release-and-rollback).
 
 ## Testing
 
-265 unit tests and 27 browser tests (desktop, phone and mock mode, against the Firebase Auth Emulator). CI runs them on every pull request, along with lint and both builds, and checks that the production bundle contains no mock or test code. One live submission on 2026-12-23 returned HTTP 200 with `true`.
+265 unit and component tests and 27 browser tests (desktop, phone and mock mode) run in CI on every pull request, together with lint, both builds and a scan that fails if the production bundle contains mock or test code. A live submission on 2026-12-23 returned HTTP 200 with `true`. Manual checks on desktop Chrome and iPhone Safari, including VoiceOver, are recorded with their dates in [docs/testing.md](docs/testing.md), along with what was not run.
 
-## AI assistance
+## Trade-offs and known limitations
 
-Developed with an AI coding assistant for planning, code generation and review. I reviewed, tested and committed every change.
+- **The token is visible in the browser.** The assessment provides Firebase Hosting and no backend, so the browser calls the API directly, and the token is in the JavaScript bundle and the request headers. It is kept out of Git, which prevents accidental disclosure but not inspection.
+- **Sign-in protects the screens, not the API.** The API does not check the Firebase session, so anyone with the token can call it.
+- **No guest or reservation identifier is sent.** The supplied contract has no field for one, so a submission cannot be linked to the signed-in guest or a booking. The app sends exactly the contract and adds nothing.
+- **Duplicate protection is per tab.** The marker in `sessionStorage` stops a refresh or browser Back from sending again in that tab. A new tab, another device, or signing out and in again can send the same details; only the API could deduplicate.
+- **Outcomes are conservative.** The success answer was verified live; the rejection answer (`false`) was not provoked. Any unclear answer asks the guest to check with their vacation representative before trying again.
+- **Accounts are created in advance, with no password reset.** A guest who forgets their password contacts their representative.
+- **The session ends when the tab closes.** This protects shared devices; a new tab asks the guest to sign in again.
+- **The Content Security Policy covers framing only.** The reasons are in [docs/security.md](docs/security.md#security-headers-and-content-security-policy).
+
+## Future enhancements
+
+- Send submissions through a server function that verifies the guest's ID token, keeps the credential in Secret Manager and adds the reservation and an idempotency key.
+- Replace pre-created accounts with reservation-bound invitation links.
+- Allow correcting a submission, or several flights for one party, once the business rules are known.
+- Show a configurable representative contact wherever the guest is told to get in touch.
+- Add a full Content Security Policy with hashes.
+- Move the airline field into its own component, the next refactor of the flight page.
+
+## Documentation
+
+- [Architecture](docs/architecture.md): overview, diagrams, environments, data lifecycle, release steps and decision records
+- [Security](docs/security.md): token exposure, headers, duplicate submissions and dependency audit
+- [Testing](docs/testing.md): final verification summary, then the detailed records
+- [Design](docs/design/README.md): principles, outcome mapping, navigation rules and the copy deck
+

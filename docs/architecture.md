@@ -1,6 +1,150 @@
-# Architecture decisions
+# Architecture
 
-## ADR-001: Authentication and session
+A single-page Angular app on Firebase Hosting. Firebase Authentication signs guests in, and the browser sends the flight details straight to the assessment API. There is no server code. This page describes what is implemented, then the proposed production architecture, then the decision records.
+
+## System overview
+
+```mermaid
+flowchart LR
+  subgraph Browser["Guest's browser: untrusted"]
+    App["Angular app<br/>sign-in page, flight page"]
+    Store[("sessionStorage<br/>sign-in session, submission marker")]
+  end
+  subgraph Firebase["Firebase project"]
+    Hosting["Hosting<br/>static files, security headers"]
+    Auth["Authentication<br/>email and password, sign-up disabled"]
+  end
+  API["Assessment API<br/>flightInfoChallenge"]
+  Hosting -- "HTML, JavaScript, CSS" --> App
+  App -- "sign in, token refresh" --> Auth
+  App -- "POST with token and candidate headers" --> API
+  App <--> Store
+```
+
+The assessment API never sees the Firebase session. Signing in controls which screens the browser shows; it does not authorize the API call.
+
+## Sign-in and submission sequence
+
+```mermaid
+sequenceDiagram
+  actor Guest
+  participant App as Angular app
+  participant Auth as Firebase Authentication
+  participant API as Assessment API
+  Guest->>App: Open /flight
+  App->>Auth: Wait for the saved session (authStateReady)
+  Auth-->>App: No session
+  App-->>Guest: Sign-in page
+  Guest->>App: Email and password
+  App->>Auth: signInWithEmailAndPassword
+  Auth-->>App: Signed in, session kept for this tab
+  App-->>Guest: Flight form, its code downloaded on demand
+  Guest->>App: Review flight details
+  App->>App: Validate, then build the exact payload
+  App-->>Guest: Review screen at /flight?step=review
+  Guest->>App: Confirm and send
+  App->>App: Stop if already sending, offline, no token or another user
+  App->>App: Write the marker as in-progress
+  App->>API: POST, 20 second timeout, never retried
+  API-->>App: HTTP status and body
+  App->>App: Classify, and mark submitted only on 2xx true
+  App-->>Guest: Outcome screen, focus on its heading
+```
+
+**Outcome mapping** ([full table](design/README.md#submission-outcomes)): 2xx `true` is success; 2xx `false` is not accepted; 400 and 422 are "couldn't complete"; 401 and 403 are a service problem; anything else, including timeouts, network errors and unexpected bodies, is "not confirmed". Only success says the details were received, and no screen says nothing was saved after a request was sent.
+
+## Directory responsibilities
+
+| Path                                     | Responsibility                                                                                                                                                                                                                                                             |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/app/app.*`                          | Shell: header with Sign out (asks first if entries would be lost), "Checking your sign-in…", and the page-load recovery screen                                                                                                                                             |
+| `src/app/app.routes.ts`, `app.config.ts` | Routes and guards, the lazy flight page, router error handling, HTTP client with the build's interceptors                                                                                                                                                                  |
+| `src/app/auth/`                          | `AuthService` (signals for the user, email and readiness), guards, sign-in page, error copy, clearing the guest's stored data. Firebase sits behind the `AuthBackend` interface. The `*.e2e.ts` files replace the Firebase config and emulator hook in the e2e build only. |
+| `src/app/flight/flight-page.*`           | Form, review and outcome screens: focus, announcements, browser history for review, layout that stays still while errors are fixed                                                                                                                                         |
+| `src/app/flight/flight-rules.ts`         | Hard validation, soft warnings and display formatting, as pure functions                                                                                                                                                                                                   |
+| `src/app/flight/airlines.ts`             | 48 airlines with IATA codes: suggestion search and flight-number prefix lookup                                                                                                                                                                                             |
+| `src/app/flight/flight-payload.ts`       | Form values to the contract body                                                                                                                                                                                                                                           |
+| `src/app/flight/flight-submission.ts`    | Sends one request, classifies the answer, keeps the refresh marker                                                                                                                                                                                                         |
+| `src/app/flight/challenge-contract.ts`   | Endpoint URL and the `candidate` value                                                                                                                                                                                                                                     |
+| `src/app/flight/mock-api.interceptor.ts` | Mock answers for development and uat; never forwards a challenge request                                                                                                                                                                                                   |
+| `src/app/page-load.ts`                   | Recovery when the flight page's code can't be downloaded                                                                                                                                                                                                                   |
+| `src/environments/`                      | Per-build settings. `challenge.ts` is an empty placeholder; the production build swaps in the gitignored `challenge.local.ts`.                                                                                                                                             |
+| `src/testing/`, `e2e/`                   | In-memory auth fake for unit tests; Playwright tests and fixtures                                                                                                                                                                                                          |
+
+The flight page is the largest component (about 575 lines). The next refactor would move the airline field (suggestion list, keyboard handling, fitting above the phone keyboard) into its own component. It was not done before release because that code has had the most manual testing on iPhone and with VoiceOver.
+
+## Environments
+
+|             | development        | uat                            | e2e                                            | production                               |
+| ----------- | ------------------ | ------------------------------ | ---------------------------------------------- | ---------------------------------------- |
+| Built with  | `npm start`        | `npm run build:uat`            | `npm run e2e` (Playwright starts it)           | `npm run build:prod`                     |
+| Runs on     | `localhost:4200`   | Firebase preview channel `uat` | `localhost:4300` and `4301`, locally and in CI | `flight-arrival-portal.web.app`          |
+| Sign-in     | Firebase project   | Firebase project               | Auth Emulator, `demo-` project                 | Firebase project                         |
+| Submissions | Mock, nothing sent | Mock, nothing sent             | Answered by the tests                          | Assessment API                           |
+| Token       | Placeholder        | Placeholder                    | Placeholder                                    | From the gitignored `challenge.local.ts` |
+| Demo banner | Yes                | Yes                            | No                                             | No                                       |
+
+Port 4301 serves the `e2e-mock` build: the uat settings on the Auth Emulator, so the browser tests can check the mock scenarios too. CI fails if the production bundle contains any mock, demo or e2e value.
+
+## Trust boundaries
+
+- **The browser is untrusted.** All app code, the token and the route guards can be read and changed by anyone using the site. Validation in the browser helps guests; it enforces nothing at the API.
+- **Firebase Authentication** checks credentials and keeps the session. Sign-up is disabled at the project level, and the browser API key only works from the approved sites (production, the UAT preview and `localhost:4200`) and for the two sign-in APIs.
+- **Firebase Hosting** serves static files with security headers. It runs no code.
+- **The assessment API** accepts any request that carries the token, from any origin (`Access-Control-Allow-Origin: *`). Its contract has no guest or reservation identifier, so it cannot tell which signed-in guest sent a submission.
+
+Details and limits: [security.md](security.md).
+
+## Data lifecycle
+
+| Data                                                                         | Where                           | Kept until                                                    |
+| ---------------------------------------------------------------------------- | ------------------------------- | ------------------------------------------------------------- |
+| Form entries and the payload under review                                    | Page memory                     | The page closes, the guest signs out or another user signs in |
+| Submission marker `fap.submission`: `{ uid, status, at }`, no flight details | `sessionStorage`, this tab only | Sign-out, another user signing in, or the tab closing         |
+| Sign-in session                                                              | Firebase, in `sessionStorage`   | Sign-out or the tab closing                                   |
+| `page-load-reloaded` (one automatic reload)                                  | `sessionStorage`                | The flight page's code loads                                  |
+| Submitted flight details                                                     | Assessment API                  | Outside this app's control                                    |
+| Guest accounts                                                               | Firebase Authentication         | Removed by the project owner                                  |
+
+There is no database, analytics or tracking, and the app sets no cookies.
+
+## Release and rollback
+
+**Production** (owner only):
+
+1. Copy `src/environments/challenge.local.example.ts` to `challenge.local.ts` and paste in the token.
+2. `npm run build:prod`, then check `dist/` with the same search CI runs: the real endpoint present, no mock, demo or test values.
+3. `npx firebase deploy --only hosting`.
+4. Delete `challenge.local.ts` and `dist/`, then check the live site in a private window.
+
+To roll back, use Firebase console → Hosting → Release history → Rollback. Documentation-only changes need no deploy, because Hosting serves only the built files.
+
+**UAT sandbox** (no token needed):
+
+```bash
+npm run build:uat
+npx firebase hosting:channel:deploy uat --expires 30d
+```
+
+The URL stays the same. A preview channel expires at most 30 days after its last deploy; deploying again, even the same build, sets a new expiry.
+
+## Proposed production architecture (not implemented)
+
+```mermaid
+flowchart LR
+  App["Angular app"] -- "POST + Firebase ID token" --> Fn["Server function<br/>same-origin Hosting rewrite"]
+  Fn -- "verify ID token" --> Auth["Firebase Authentication"]
+  Fn -- "read credential" --> Secret["Secret Manager"]
+  Fn -- "POST with token, reservation, idempotency key" --> API["Downstream API"]
+```
+
+A server function would verify the guest's ID token, check that the guest may submit for the reservation, validate the body, add an idempotency key and call the downstream API with a credential that never reaches the browser. It needs a paid Firebase plan and a backend, which the assessment does not provide. A reservation-bound invitation link (a signed link exchanged for a Firebase custom token) would replace pre-created accounts.
+
+## Decision records
+
+The decision to call the API directly from the browser, and its consequences, is recorded in [security.md](security.md#challenge-token-exposure). The outcome mapping and the refresh and navigation rules are in [design/README.md](design/README.md#submission-outcomes).
+
+### ADR-001: Authentication and session
 
 **Status:** accepted, 2026-12-22.
 
@@ -24,7 +168,7 @@
 
 **Testing seam:** the app talks to Firebase through a small `AuthBackend` interface (`src/app/auth/auth-backend.ts`). Unit tests replace it with an in-memory fake, so they never contact Firebase.
 
-## ADR-002: Airline suggestions
+### ADR-002: Airline suggestions
 
 **Status:** accepted, 2026-12-22.
 
@@ -45,4 +189,4 @@
 
 - The list always opens below the input; it does not flip above it. On a phone its height is fitted to the space above the keyboard (`visualViewport`), at least 3 rows, and the page scrolls to show it.
 - The list opens once the guest types; an empty field shows no list.
-- The flight page, including Angular Aria, is loaded on demand (a lazy route, B0), so its code is not in the first download: production initial 438.36 kB (114.61 kB transferred) instead of 499.32 kB; the flight page is a separate 64.43 kB (16.40 kB). The 500 kB budget is unchanged. A failed download is recovered without loops (`page-load.ts`; see docs/design/README.md, Refresh and navigation).
+- The flight page, including Angular Aria, is loaded on demand (a lazy route, B0), so its code is not in the first download: production initial 438.36 kB (114.61 kB transferred) instead of 499.32 kB; the flight page is a separate 64.43 kB (16.40 kB), as measured for B0. At release the initial bundle is 446.4 kB and the flight page 70.7 kB. The 500 kB budget is unchanged. A failed download is recovered without loops (`page-load.ts`; see docs/design/README.md, Refresh and navigation).

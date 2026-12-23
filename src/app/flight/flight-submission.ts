@@ -20,7 +20,7 @@ export const CHALLENGE_API = new InjectionToken<ChallengeApi>('ChallengeApi', {
   factory: () => environment.api,
 });
 
-/** What the API's answer means. Until Issue 8 verifies the contract, only a 2xx `true` is a success. */
+/** What the API's answer means. Only a 2xx JSON `true` is a success (the answer verified live). */
 export type SentOutcome = 'success' | 'rejected' | 'failed' | 'refused' | 'uncertain';
 /** Nothing was sent for these: offline, no token in the build, already sending, or the user changed. */
 export type Outcome = SentOutcome | 'offline' | 'no-token' | 'busy' | 'discarded';

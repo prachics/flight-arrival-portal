@@ -90,7 +90,7 @@ describe('FlightSubmission', () => {
     });
   });
 
-  describe('classify: only a 2xx JSON true is success (conservative until Issue 8)', () => {
+  describe('classify: only a 2xx JSON true is success', () => {
     it.each([
       [200, 'true', 'success'],
       [201, 'true', 'success'],

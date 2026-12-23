@@ -1,8 +1,51 @@
 # Testing
 
+## Final verification summary
+
+Status at release, 2026-12-23. The production site was built from commit `3d33734`. Later commits change documentation and comments only, and produce the same production bundle.
+
+| Evidence                 | Result                                                                                                                                                                                 |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Unit and component tests | 265 pass (Vitest, 14 files). Firebase and the assessment API are replaced by fakes.                                                                                                    |
+| Browser tests            | 27 pass (Playwright, Chromium): desktop, phone (Pixel 7) and mock-mode projects, against the Firebase Auth Emulator. Every request outside the app and the emulator is blocked.        |
+| CI                       | Green on `main` at `3d33734`: lint, unit tests, uat and production builds, a scan of the production bundle for mock and test code, and the browser tests.                              |
+| Live API                 | One submission from a production build: HTTP 200, JSON body `true`, after a CORS preflight. The rejection and error answers were not provoked ([details](#live-verification-issue-8)). |
+| Production site          | Headers, routes and bundle checked after deploy (see below). Sign-in with the reviewer accounts on production: **pending**, recorded after the owner's check.                          |
+
+### Coverage by requirement
+
+**Automated** runs in CI on every pull request. **Manual** checks were performed and recorded by Prachi Saibewar on the UAT preview or locally. **Independent** checks were made by a separate reviewer on the UAT preview. Nothing is marked passed unless it was performed.
+
+| Requirement                                      | Automated                                                                                                             | Manual and independent                                                                         |
+| ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| Only signed-in guests reach the form             | Guards wait for the sign-in state; redirects both ways; sign-out re-protects the page                                 | A1–A10 pass on UAT; A1, A2, A4 and A11 pass on localhost and UAT after the API key restriction |
+| Generic sign-in errors; sign-up disabled         | One message for every account error; too-many-attempts has its own                                                    | A3 and A9 pass (sign-up refused with `ADMIN_ONLY_OPERATION`)                                   |
+| Exact contract: URL, `token`, `candidate`, body  | Method, URL, headers and body asserted; blank comments omitted; dates unchanged in three time zones (UTC−5 to UTC+14) | Live submission (above)                                                                        |
+| Guidance, validation and warnings                | Every hard rule and soft warning; error summary and focus; fields don't move while errors are fixed                   | B1, B3, B6 and D4 pass; P6 and P9 on desktop                                                   |
+| Honest outcomes                                  | Every status mapped; only 2xx `true` is success; every outcome screen, its copy and its focus                         | C1–C9 and C12 pass on UAT (mock mode); the no-token screen seen during the live check          |
+| No accidental resubmission                       | One request while sending; no retries; refresh marker; Back and Forward never resend; second guest isolated           | C9 and C11 pass                                                                                |
+| Airline suggestions and flight-number assistance | Matching and ranking; keyboard picking without submitting; mismatch and "Use DL1234" offers                           | D1, D2 (iPhone, with and without VoiceOver) and D4 pass                                        |
+| Accessibility and mobile                         | Focus moves to each new heading; live announcements; phone flows with no sideways scrolling                           | D5 keyboard only, D6 VoiceOver (iOS and macOS), D7 320 px, 375 px and 200 % zoom pass          |
+| Mock and production builds kept apart            | Interceptor fails closed; environment wiring; CI production bundle scan; mock-mode browser project                    | Production bundle scanned before the deploy                                                    |
+| Page code fails to download                      | One automatic reload, then a Reload page screen with no loop                                                          | L1–L4 not run (covered by the browser tests)                                                   |
+
+**Not run, or only partly run:** D3 (an unlisted airline, manually; it is covered by unit tests), D9 (a first-time user on a phone without help), P5 (airline suggestions with touch and VoiceOver; D2 covers suggestions with VoiceOver), P3 (VoiceOver after sign-in), P6 and P9 on iPhone, P10 with autofill, D8 and B4 for a past date and a half-filled date on iPhone, and L1–L4.
+
+### Production checks
+
+| Check                                                                                                | Result                                                                                               |
+| ---------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Production bundle before deploy: real endpoint present; no mock, demo or test values; no source maps | Pass, 2026-12-23. Initial bundle about 446.5 kB (about 116 kB transferred), under the 500 kB budget. |
+| `/`, `/sign-in` and `/flight` after deploy                                                           | HTTP 200, 2026-12-23                                                                                 |
+| Served bundle is the scanned build                                                                   | Pass: the same `main` file name                                                                      |
+| Security headers                                                                                     | Pass: the same values as the preview ([below](#preview-response-headers))                            |
+| Sign-in with both reviewer accounts, refresh and token refresh (A1, A2, A4, A11)                     | Pending: performed by the owner before delivery                                                      |
+
+The sections below are the detailed records from each issue, kept as evidence.
+
 ## Automated
 
-**Totals on 2026-12-23:** 265 unit and component tests, 27 browser tests (desktop, phone and mock projects), lint clean.
+**Totals on 2026-12-23** (see the [summary](#final-verification-summary)): 265 unit and component tests, 27 browser tests (desktop, phone and mock projects), lint clean.
 
 `npm run test:ci` runs the unit and component tests (Vitest, jsdom). Firebase is replaced by an in-memory fake, and no test contacts Firebase or the assessment API. CI runs them on every pull request.
 
