@@ -18,7 +18,7 @@ const NOT_CONFIRMED = "We couldn't confirm that your details were received.";
 test('a signed-out visitor is sent to sign in', async ({ page }) => {
   await page.goto('/flight');
   await expect(page).toHaveURL(/\/sign-in$/);
-  await expect(heading(page, 'Welcome! Let us know when you arrive')).toBeVisible();
+  await expect(heading(page, 'Share your arrival details')).toBeVisible();
 });
 
 test('happy path: the exact contract is sent once and success is shown', async ({
@@ -133,7 +133,7 @@ test("a second guest in the same tab sees none of the first guest's details or r
   await expect(heading(page, "You're all set")).toBeVisible();
 
   await signOutButton(page).click();
-  await expect(heading(page, 'Welcome! Let us know when you arrive')).toBeVisible();
+  await expect(heading(page, 'Share your arrival details')).toBeVisible();
   await signIn(page, await createGuest());
   for (const label of ['Flight number', 'Arrival date', 'Number of people', 'Comments'])
     await expect(page.getByLabel(label)).toHaveValue('');
@@ -196,7 +196,7 @@ test('typing the moment sign-in appears after sign-out is kept, not cleared', as
 }) => {
   await signIn(page, guest);
   await signOutButton(page).click();
-  await expect(heading(page, 'Welcome! Let us know when you arrive')).toBeVisible();
+  await expect(heading(page, 'Share your arrival details')).toBeVisible();
   // At once, as fast automation or a password manager's autofill would: no wait for the page.
   await page.getByLabel('Email').pressSequentially(guest.email);
   await page.getByLabel('Password', { exact: true }).pressSequentially(guest.password);

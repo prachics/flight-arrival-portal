@@ -45,7 +45,7 @@ test("the form's code is downloaded only once sign-in starts, and again after a 
     async () => undefined,
   );
   await page.goto('/sign-in');
-  await expect(heading(page, 'Welcome! Let us know when you arrive')).toBeVisible();
+  await expect(heading(page, 'Share your arrival details')).toBeVisible();
   expect(requests, 'not part of the first load').toHaveLength(0);
 
   await page.getByLabel('Email').fill(guest.email);

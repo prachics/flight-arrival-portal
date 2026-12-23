@@ -1,5 +1,9 @@
 <div class="card">
-  <h1>Welcome! Let us know when you arrive</h1>
+  <span class="mark logo" aria-hidden="true"
+    ><svg class="i"><use href="#plane" /></svg
+  ></span>
+  <h1>Share your arrival details</h1>
+  <p class="lead">Sign in to tell us which flight you're arriving on.</p>
 
   @if (authError(); as message) {
     <div class="alert error" role="alert">
@@ -23,13 +27,20 @@
       </div>
     </div>
   } @else {
-    <p class="lead">Sign in to share your arrival flight details for your upcoming vacation.</p>
-    <p class="small need-title"><b>You'll need:</b></p>
-    <ul class="small need-list">
-      <li>Your airline and flight number</li>
-      <li>Your arrival date and time</li>
-      <li>How many people are traveling</li>
-    </ul>
+    <section class="ready" aria-labelledby="ready-title">
+      <h2 id="ready-title">Have these details ready</h2>
+      <ul>
+        <li>
+          <svg class="i" aria-hidden="true"><use href="#ticket" /></svg>Airline and flight number
+        </li>
+        <li>
+          <svg class="i" aria-hidden="true"><use href="#cal" /></svg>Arrival date and time
+        </li>
+        <li>
+          <svg class="i" aria-hidden="true"><use href="#users" /></svg>Number of travelers
+        </li>
+      </ul>
+    </section>
   }
 
   <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
@@ -45,6 +56,7 @@
         autocomplete="email"
         autocapitalize="none"
         spellcheck="false"
+        placeholder="name@example.com"
         [class.invalid]="errorFor('email')"
         [attr.aria-invalid]="errorFor('email') ? true : null"
         [attr.aria-describedby]="errorFor('email') ? 'email-error' : null"
@@ -69,19 +81,20 @@
           [type]="showPassword() ? 'text' : 'password'"
           [class.invalid]="errorFor('password')"
           [attr.aria-invalid]="errorFor('password') ? true : null"
-          [attr.aria-describedby]="
-            errorFor('password') ? 'password-error password-help' : 'password-help'
-          "
+          [attr.aria-describedby]="errorFor('password') ? 'password-error' : null"
         />
+        <!-- Inside the field; the name stays "Show password" and aria-pressed says whether it is shown. -->
         <button
           type="button"
-          class="btn-sm"
+          class="eye"
           aria-controls="password"
           aria-label="Show password"
           [attr.aria-pressed]="showPassword()"
           (click)="showPassword.set(!showPassword())"
         >
-          <svg class="i" aria-hidden="true"><use href="#eye" /></svg>Show
+          <svg class="i" aria-hidden="true">
+            <use [attr.href]="showPassword() ? '#eyeoff' : '#eye'" />
+          </svg>
         </button>
       </div>
       @if (errorFor('password'); as message) {
@@ -90,12 +103,9 @@
           <span><span class="visually-hidden">Error: </span>{{ message }}</span>
         </p>
       }
-      <p class="small help" id="password-help">
-        Forgot your password? Contact your vacation representative.
-      </p>
     </div>
 
-    <button type="submit" class="btn primary" [disabled]="busy()">
+    <button type="submit" class="btn primary signin-btn" [disabled]="busy()">
       @if (busy()) {
         <span class="spinner" aria-hidden="true"></span>Signing in…
       } @else {
@@ -103,6 +113,8 @@
       }
     </button>
   </form>
+
+  <p class="help-line"><b>Need help signing in?</b> Contact your vacation representative.</p>
 </div>
 
 <details class="about">

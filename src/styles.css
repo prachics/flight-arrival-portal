@@ -193,21 +193,89 @@ h1 {
   font-size: 15px;
   color: var(--muted);
 }
-.need-title {
-  margin-bottom: 8px;
+
+/* ---- sign-in ---- */
+app-sign-in {
+  display: block;
+  max-width: var(--w-auth);
+  margin: 0 auto;
 }
-.need-title b {
-  color: var(--text);
+app-sign-in .card {
+  padding: var(--s6);
 }
-.need-list {
-  margin: 0 0 22px;
-  padding-left: 20px;
+.logo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  margin-bottom: var(--s4);
+  border-radius: var(--r-panel);
+  background: var(--green-50);
+  color: var(--green-700);
 }
-.help {
-  margin-top: 8px;
+.logo svg {
+  width: 24px;
+  height: 24px;
+}
+app-sign-in h1 {
+  font-size: 30px;
+}
+app-sign-in .lead {
+  margin: 0;
+  color: var(--muted);
+}
+/* The checklist; errors take its place, so the fields never move down. */
+.ready,
+app-sign-in .alert {
+  margin: var(--s4) 0 0;
+}
+.ready {
+  padding: var(--s3) var(--s4);
+  background: var(--green-25);
+  border: 1px solid #d6e6d2;
+  border-radius: var(--r-panel);
+}
+.ready h2 {
+  margin: 0;
+  font-size: 16px;
+  color: var(--green-800);
+}
+.ready ul {
+  display: grid;
+  gap: 6px;
+  margin: var(--s2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.ready li {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  font-size: 16px;
+}
+.ready svg {
+  color: var(--green-700);
 }
 .before-fields {
-  margin-bottom: 16px;
+  margin: var(--s4) 0 var(--s3);
+}
+app-sign-in .field {
+  margin-bottom: var(--s4);
+}
+.signin-btn {
+  margin-top: var(--s2);
+}
+.help-line {
+  margin: var(--s4) 0 0;
+  font-size: 15px;
+  text-align: center;
+  color: var(--muted);
+}
+.help-line b {
+  display: block;
+  font-size: 16px;
+  color: var(--green-800);
 }
 
 /* ---- fields ---- */
@@ -277,11 +345,32 @@ input[type='time'].input {
   }
 }
 .pw {
-  display: flex;
-  gap: 8px;
+  position: relative;
 }
 .pw .input {
-  flex: 1;
+  padding-right: 56px;
+}
+.pw .input::-ms-reveal {
+  display: none; /* Edge's own reveal button: one Show control, not two */
+}
+/* Show password, inside the field. */
+.eye {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  color: var(--muted);
+  background: none;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.eye[aria-pressed='true'] {
+  color: var(--green-700);
 }
 .err {
   display: flex;
@@ -819,6 +908,58 @@ textarea.input {
   }
   .steps:has(.cur:nth-child(3)) {
     --p: 100%;
+  }
+  /* Sign-in: shorter, so Sign in shows without scrolling on most phones. The header has the mark. */
+  app-sign-in .card {
+    padding: var(--s5) var(--s4);
+  }
+  .logo {
+    display: none;
+  }
+  app-sign-in h1 {
+    font-size: 26px;
+  }
+  app-sign-in .lead {
+    margin-top: var(--s1);
+  }
+  .ready,
+  app-sign-in .alert {
+    margin-top: var(--s3);
+  }
+  .ready {
+    padding: 10px var(--s3);
+  }
+  .ready h2 {
+    font-size: 15px;
+  }
+  .ready ul {
+    gap: 2px;
+    margin-top: 6px;
+  }
+  .ready li {
+    font-size: 15px;
+  }
+  .ready svg {
+    width: 18px;
+    height: 18px;
+  }
+  .before-fields {
+    margin: var(--s3) 0 var(--s2);
+  }
+  app-sign-in label {
+    font-size: 15px;
+  }
+  app-sign-in .field {
+    margin-bottom: var(--s3);
+  }
+  .signin-btn {
+    margin-top: var(--s1);
+  }
+}
+
+@media (max-width: 380px) {
+  app-sign-in h1 {
+    font-size: 24px;
   }
 }
 

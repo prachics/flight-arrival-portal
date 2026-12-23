@@ -67,7 +67,7 @@ describe('App: sign-in and protected route', () => {
     fake.becomeReady(null);
     await open('/flight');
     expect(router.url).toBe('/sign-in');
-    expect(heading()).toBe('Welcome! Let us know when you arrive');
+    expect(heading()).toBe('Share your arrival details');
     expect(signOutButton()).toBeUndefined();
   });
 
@@ -114,7 +114,7 @@ describe('App: sign-in and protected route', () => {
     await settle();
 
     expect(router.url).toBe('/sign-in');
-    expect(heading()).toBe('Welcome! Let us know when you arrive');
+    expect(heading()).toBe('Share your arrival details');
   });
 
   it('fresh browser session (no saved sign-in) starts at sign-in', async () => {

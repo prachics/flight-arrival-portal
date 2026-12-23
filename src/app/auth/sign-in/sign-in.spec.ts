@@ -125,5 +125,17 @@ describe('SignIn', () => {
     await settle();
     expect(input('password').type).toBe('text');
     expect(toggle.getAttribute('aria-pressed')).toBe('true');
+    expect(toggle.getAttribute('aria-label')).toBe('Show password'); // the state is aria-pressed
+    expect(toggle.querySelector('use')!.getAttribute('href')).toBe('#eyeoff');
+  });
+
+  it('help sits after Sign in, and the checklist names what to have ready', () => {
+    const help = el.querySelector('.help-line')!;
+    expect(help.textContent).toContain('Need help signing in?');
+    expect(
+      submitButton().compareDocumentPosition(help) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(el.querySelector('#ready-title')?.textContent).toBe('Have these details ready');
+    expect(el.querySelectorAll('.ready li')).toHaveLength(3);
   });
 });
