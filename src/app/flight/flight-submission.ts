@@ -56,7 +56,10 @@ function parseJson(body: string | null): unknown {
 /** Saved per tab so a reload shows the earlier result, when storage is available. No flight details. */
 export interface SubmissionMarker {
   uid: string;
-  /** `in-progress`: a request was sent and no success was confirmed. */
+  /**
+   * `in-progress`: a request was sent that may have been recorded. Only a success replaces it; an
+   * explicit rejection (2xx `false`) leaves it as it was before that attempt.
+   */
   status: 'in-progress' | 'submitted';
   at: string;
 }
@@ -84,7 +87,17 @@ function writeMarker(marker: SubmissionMarker, storage: Storage = sessionStorage
   try {
     storage.setItem(MARKER_KEY, JSON.stringify(marker));
   } catch {
-    // shortcut: refresh protection is lost when storage is blocked, upgrade with server-side idempotency
+    // Storage blocked or full: refresh protection is lost; only server-side idempotency would cover this.
+  }
+}
+
+/** Puts back the marker an attempt replaced, or removes it if there was none. Best effort too. */
+function restoreMarker(earlier: SubmissionMarker | null, storage: Storage = sessionStorage): void {
+  if (earlier) return writeMarker(earlier, storage);
+  try {
+    storage.removeItem(MARKER_KEY);
+  } catch {
+    // blocked storage: any in-progress marker stays, so a refresh errs on the cautious side
   }
 }
 
@@ -107,15 +120,18 @@ export class FlightSubmission {
     if (!uid) return { outcome: 'discarded' };
 
     this.sending.set(true);
+    const earlier = readMarker(uid); // an earlier unresolved attempt must stay marked
     writeMarker({ uid, status: 'in-progress', at: new Date().toISOString() });
     try {
       const { status, body } = await this.send(payload);
       // Signed out or a different user while waiting: their data was already cleared; show nothing.
       if (this.auth.uid() !== uid) return { outcome: 'discarded' };
       const outcome = classify(status, body);
-      // Every other sent outcome keeps `in-progress`: it may have been recorded (see classify).
       if (outcome === 'success')
         writeMarker({ uid, status: 'submitted', at: new Date().toISOString() });
+      // This attempt was answered "not accepted", so only an earlier attempt can still be unresolved.
+      else if (outcome === 'rejected') restoreMarker(earlier);
+      // Every other sent outcome keeps `in-progress`: it may have been recorded (see classify).
       return { outcome, status };
     } finally {
       this.sending.set(false);

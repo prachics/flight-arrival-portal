@@ -11,7 +11,7 @@ import {
 
 // The uat build answers submissions with its mock; `?mock=` picks the answer and must survive the
 // trip from form to review (it once fell off the address, so every test scenario looked like success).
-test('?mock=reject: the rejection survives review, Back, Forward and a resend', async ({
+test('?mock=reject: the rejection survives review, Back, Forward, a resend and a reload', async ({
   page,
   api,
   guest,
@@ -34,8 +34,12 @@ test('?mock=reject: the rejection survives review, Back, Forward and a resend', 
   await page.getByRole('button', { name: 'Edit details' }).click();
   await expect(page.getByLabel('Flight number')).toHaveValue(details().flightNumber);
   await review(page);
+  // "Not accepted" is an answer, not a possible duplicate: no earlier-attempt warning.
+  await expect(page.getByText('Your earlier attempt may have been received')).toHaveCount(0);
   await confirmButton(page).click();
   await expect(heading(page, 'Your details were not accepted')).toBeVisible(); // still the mock's answer
+  await page.reload();
+  await expect(heading(page, 'Your arrival flight')).toBeVisible(); // the form, not "not confirmed"
   expect(api.requests).toHaveLength(0); // answered in the page: nothing reached the network
 });
 
