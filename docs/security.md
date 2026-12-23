@@ -1,6 +1,6 @@
 # Security notes
 
-Living document. It records known limitations and decisions as the application is built.
+Known limitations and security decisions, as released. Last reviewed 2026-12-23.
 
 ## Challenge token exposure
 
@@ -8,9 +8,11 @@ Living document. It records known limitations and decisions as the application i
 
 **Consequence:** the token is not a secret in the deployed application. It is compiled into the production JavaScript bundle and sent as a request header, so any user of the site can read it with browser developer tools. Keeping it out of Git prevents accidental disclosure through the repository; it does not protect the token at runtime.
 
-**Authentication scope:** Firebase Authentication and the route guard (in progress) control access to the application's screens. The assessment API does not check the Firebase session, so anyone holding the token can call it without signing in.
+**Authentication scope:** Firebase Authentication and the route guards control access to the application's screens. The assessment API does not check the Firebase session, so anyone holding the token can call it without signing in.
 
 **Production alternative:** the browser would call a server-side function that verifies the user's Firebase ID token, checks the user is entitled to submit for that reservation, validates the payload, and calls the downstream API with a credential held in a secret manager. This requires a backend and a paid Firebase plan, and is out of scope for this assessment.
+
+**Live verification:** one submission from a local production build on 2026-12-23. The browser sent a CORS preflight, then the POST with the `token` and `candidate` headers; the API answered HTTP 200, `application/json`, body `true`, with `Access-Control-Allow-Origin: *`. No other live submissions were made. A rejection was not provoked, so its exact form is unverified, and the app shows anything other than 2xx `true` as not accepted, failed or not confirmed.
 
 ## Mock builds cannot reach the assessment API
 
@@ -28,7 +30,7 @@ The `e2e` build exists only for the browser tests. Three files replace their rea
 
 Firebase Hosting sends these on every response (`firebase.json`), checked on the UAT preview on 2026-12-22: `X-Frame-Options: DENY` and CSP `frame-ancestors 'none'` (no framing, against clickjacking), `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, a `Permissions-Policy` turning off camera, microphone and location, `X-Robots-Tag: noindex`, and HSTS (added by Firebase Hosting).
 
-**Caching**, checked on the same preview: `index.html` (and every other path) is sent with `Cache-Control: no-cache`, so the browser revalidates it on every visit and a new deploy reaches guests on their next load. The hashed JavaScript and CSS files are sent with `public, max-age=31536000, immutable`. That is safe because the build gives each file a new name whenever its content changes (`outputHashing: all`), and the fresh `index.html` points to the new names. The HTML holds no guest data, so `no-cache` (revalidate) is enough and `no-store` is not needed. One limit, from the configuration (not tested): the catch-all rewrite to `index.html` means a request for a `.js` file that no longer exists is answered with the HTML page under the long-cache rule. Only a tab left open across a deploy could ask for one, the app is a single script with no lazy chunks, and a reload fixes it.
+**Caching**, checked on the same preview: `index.html` (and every other path) is sent with `Cache-Control: no-cache`, so the browser revalidates it on every visit and a new deploy reaches guests on their next load. The hashed JavaScript and CSS files are sent with `public, max-age=31536000, immutable`. That is safe because the build gives each file a new name whenever its content changes (`outputHashing: all`), and the fresh `index.html` points to the new names. The HTML holds no guest data, so `no-cache` (revalidate) is enough and `no-store` is not needed. One limit, from the configuration (not tested): the catch-all rewrite to `index.html` means a request for a `.js` file that no longer exists is answered with the HTML page under the long-cache rule. Only a tab left open across a deploy could ask for one. The flight page is such a file (loaded on demand); its loader recognises the failed download, reloads once, and otherwise shows a Reload page button (`page-load.ts`).
 
 **The CSP controls framing only.** A full policy (`script-src 'self'` and a `connect-src` allowlist) was reviewed and not added:
 
@@ -56,7 +58,7 @@ The application only reduces accidental duplicates in one browser tab: one reque
 
 ## Dependency audit
 
-**Assessed:** 2026-12-22, `npm audit`, Node 22.23.2, npm 10.9.8.
+**Assessed:** 2026-12-23, `npm audit`, Node 22.23.2, npm 10.9.8 (first run 2026-12-22, same results).
 
 | Scope                                                    | Result                 |
 | -------------------------------------------------------- | ---------------------- |
