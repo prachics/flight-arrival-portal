@@ -1,80 +1,45 @@
-# Security notes
+# Security
 
-Known limitations and security decisions, as released. Last reviewed 2026-12-23.
+Known limitations and the controls in place. Last reviewed 2026-12-23.
 
-## Challenge token exposure
+## Token exposure
 
-**Decision:** the browser calls the assessment API directly. The API's CORS answers allow cross-origin requests (observed in the preflight and the live submission), and the assessment requires Firebase Hosting without providing a backend.
+The browser calls the assessment API directly ([ADR-003](architecture.md#adr-003-direct-browser-call-to-the-assessment-api)), so the challenge token is compiled into the production bundle and sent as a request header. Anyone using the site can read it with the browser's developer tools. The token is kept out of Git (`challenge.local.ts` is gitignored), which prevents disclosure through the repository, not at runtime.
 
-**Consequence:** the token is not a secret in the deployed application. It is compiled into the production JavaScript bundle and sent as a request header, so any user of the site can read it with browser developer tools. Keeping it out of Git prevents accidental disclosure through the repository; it does not protect the token at runtime.
+## Authentication boundary
 
-**Authentication scope:** Firebase Authentication and the route guards control access to the application's screens. Requests to the assessment API carry the `token` and `candidate` headers and no Firebase credential, so the API cannot check the Firebase session. Its authorization rules are not documented and were not tested beyond the one live submission.
+Firebase Authentication and the route guards control which screens are shown. Requests to the API carry only the `token` and `candidate` headers, so the API cannot check who is signed in. Its authorization rules are not documented and were not tested beyond the one live submission.
 
-**Production alternative:** the browser would call a server-side function that verifies the user's Firebase ID token, checks the user is entitled to submit for that reservation, validates the payload, and calls the downstream API with a credential held in a secret manager. This requires a backend and a paid Firebase plan, and is out of scope for this assessment.
+- Sign-up is disabled in the Firebase project, so the public web config cannot create accounts.
+- The browser API key is restricted to the production site, the sandbox and `localhost:4200`, and to the two sign-in APIs. The restriction checks the `Referer` header, so it stops other websites, not a script that sets the header.
+- The supplied contract has no guest or reservation identifier, so nothing in the request links a submission to the signed-in guest. Whether the backend associates submissions in another way is not documented.
 
-**Live verification:** one submission on 2026-12-23 from a local production-configured build (`ng serve --configuration production`), not the deployed site. The browser sent a CORS preflight, then the POST with the `token` and `candidate` headers; the API answered HTTP 200, `application/json`, body `true`, with `Access-Control-Allow-Origin: *`. No other live submissions were made. A rejection was not provoked, so its exact form is unverified, and the app shows anything other than 2xx `true` as not accepted, failed or not confirmed.
-
-## Mock builds cannot reach the assessment API
-
-The development and uat builds (local runs and preview deployments) never send a submission to the assessment API:
-
-- They submit to a same-origin placeholder URL (`/mock-api/flightInfoChallenge`), not the real endpoint, and carry a placeholder token. Even if the mock were removed, a request could only reach this site.
-- The mock interceptor answers every request whose URL contains `flightInfoChallenge`, including the real endpoint URL, and never forwards it.
-- CI checks that the production bundle contains the real endpoint and none of the mock code or demo banner.
-
-## Browser tests cannot reach the assessment API or Firebase
-
-The `e2e` build exists only for the browser tests. Three files replace their real versions in that build alone (angular.json `fileReplacements`): the environment (a same-origin placeholder URL and a placeholder token), the Firebase config (a `demo-` project) and the emulator hook (connects to the local Auth Emulator). The development, uat and production builds use the real files; CI fails if the production bundle contains any e2e value. During the tests, Playwright blocks every request that is not to the app or the emulator.
-
-## Security headers and Content Security Policy
-
-Firebase Hosting sends these on every response (`firebase.json`), checked on the UAT preview on 2026-12-22: `X-Frame-Options: DENY` and CSP `frame-ancestors 'none'` (no framing, against clickjacking), `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, a `Permissions-Policy` turning off camera, microphone and location, `X-Robots-Tag: noindex`, and HSTS (added by Firebase Hosting).
-
-**Caching**, checked on the same preview: `index.html` (and every other path) is sent with `Cache-Control: no-cache`, so the browser revalidates it on every visit and a new deploy reaches guests on their next load. The hashed JavaScript and CSS files are sent with `public, max-age=31536000, immutable`. That is safe because the build gives each file a new name whenever its content changes (`outputHashing: all`), and the fresh `index.html` points to the new names. The HTML holds no guest data, so `no-cache` (revalidate) is enough and `no-store` is not needed. One limit, from the configuration (not tested): the catch-all rewrite to `index.html` means a request for a `.js` file that no longer exists is answered with the HTML page under the long-cache rule. Only a tab left open across a deploy could ask for one. The flight page is such a file (loaded on demand); its loader recognises the failed download, reloads once, and otherwise shows a Reload page button (`page-load.ts`).
-
-**The CSP controls framing only.** A full policy (`script-src 'self'` and a `connect-src` allowlist) was reviewed and not added:
-
-- The production `index.html` has an inline script and style block that Angular adds to load the stylesheet without blocking the first paint. `script-src 'self'` would block that script and leave the page partly unstyled. It would need a hash that changes with Angular updates, or turning off that build optimization.
-- `connect-src` would have to list Firebase Authentication (`identitytoolkit.googleapis.com`, `securetoken.googleapis.com`) and the assessment API, and be updated if Firebase features such as reCAPTCHA are turned on.
-- What it would protect against is limited here: the app loads no third-party scripts, Angular escapes all displayed values, and the code uses no `innerHTML` or sanitizer bypass.
-
-A full CSP is a production improvement. It should be added with the hash or nonce support Angular provides and checked on a preview before release.
+Live evidence: one submission on 2026-12-23 from a local production-configured build (`ng serve --configuration production`), not the deployed site. The browser sent a CORS preflight, then the POST; the API answered HTTP 200, `application/json`, body `true`, with `Access-Control-Allow-Origin: *`. No other live submissions were made, so the rejection and error answers are unverified.
 
 ## Duplicate submissions
 
-The application only reduces accidental duplicates in one browser tab: one request at a time, no automatic retries, disabled buttons while sending, a best-effort "Leave site?" prompt, and a per-tab marker so a refresh shows the earlier result instead of the form. The marker needs session storage: if the browser blocks it or it is full, a refresh shows the form again with no duplicate warning, so the guest copy never promises that a refresh is safe. This is **not server-side idempotency**. A new tab, another device, or signing out and back in can send the same details again, and an uncertain outcome may already have been recorded. Real deduplication needs the API to accept an idempotency key or detect repeats; the assessment API does not document one, so none is sent.
+The app reduces accidental duplicates in one browser tab: one request at a time, no automatic retries, buttons disabled while sending, a best-effort "Leave site?" prompt, and the per-tab marker described in [Refresh and navigation](architecture.md#refresh-and-navigation). This is not idempotency. A new tab, another device, or signing out and in again can send the same details, and a "not confirmed" attempt may already have been recorded. Real deduplication needs the API to accept an idempotency key or detect repeats; it documents neither, so none is sent.
 
-## Dependencies shipped to the browser
+## Mock and test builds cannot reach the API
 
-| Package                                                          | Version          | Why                                                                                     |
-| ---------------------------------------------------------------- | ---------------- | --------------------------------------------------------------------------------------- |
-| `@angular/core`, `common`, `forms`, `router`, `platform-browser` | ^22.3.0 (locked) | The application framework                                                               |
-| `@angular/aria`                                                  | 22.3.4 (exact)   | Accessible airline suggestions ([ADR-002](architecture.md#adr-002-airline-suggestions)) |
-| `@angular/cdk`                                                   | 22.3.4 (exact)   | Required by `@angular/aria`, which needs this exact version                             |
-| `firebase`                                                       | 13.5.1           | Authentication                                                                          |
-| `rxjs`, `tslib`                                                  | locked           | Used by Angular                                                                         |
+- The development and sandbox builds post to a same-origin placeholder (`/mock-api/flightInfoChallenge`) with a placeholder token. The mock interceptor answers any request whose URL contains `flightInfoChallenge`, including the real endpoint, and never forwards it.
+- The browser-test build replaces the environment, the Firebase config (a `demo-` project) and the emulator hook, and Playwright blocks every request that is not to the app or the Auth Emulator.
+- CI fails if the production bundle lacks the real endpoint or contains any mock, demo or test value.
 
-`@angular/aria` and `@angular/cdk` are published by the Angular team under the MIT licence, have no install scripts and added no new packages (the CDK's `parse5` was already installed for the build tools). Exact versions mean an update is a deliberate change: both must move together, with Angular.
+## Headers and Content Security Policy
 
-## Dependency audit
+Firebase Hosting sends `X-Frame-Options: DENY`, CSP `frame-ancestors 'none'`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, a `Permissions-Policy` that turns off camera, microphone and location, `X-Robots-Tag: noindex`, and HSTS. `index.html` is sent with `Cache-Control: no-cache`, so a new deploy reaches guests on their next load; hashed JavaScript and CSS files are cached for a year.
 
-**Assessed:** 2026-12-23, `npm audit`, Node 22.23.2, npm 10.9.8 (first run 2026-12-22, same results).
+The CSP covers framing only. A full policy was reviewed and not added: Angular's production `index.html` has an inline script that `script-src 'self'` would block without a hash, and `connect-src` would have to list the Firebase and API hosts. The app loads no third-party scripts, Angular escapes displayed values, and the code uses no `innerHTML`.
 
-| Scope                                                    | Result                 |
-| -------------------------------------------------------- | ---------------------- |
-| Packages shipped to the browser (`npm audit --omit=dev`) | 0 vulnerabilities      |
-| Development tools                                        | 13 moderate advisories |
+## Dependencies
 
-Adding `@angular/aria` and `@angular/cdk`, and the development-only `@playwright/test` 1.66.1 (2026-12-22), changed neither result.
+Shipped to the browser: Angular 22 (`@angular/core`, `common`, `forms`, `router`, `platform-browser`), `@angular/aria` and `@angular/cdk` 22.3.4 (pinned exactly; they must move together), `firebase` 13.5.1, `rxjs` and `tslib`.
 
-The development advisories come from two transitive packages:
+`npm audit` on 2026-12-23: no vulnerabilities in the shipped packages (`--omit=dev`). The development tools have 13 moderate advisories from `glob` ([GHSA-3g3m-2fjr-6pw4](https://github.com/advisories/GHSA-3g3m-2fjr-6pw4)) and `minimatch` ([GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249), [GHSA-c859-jr93-m5j4](https://github.com/advisories/GHSA-c859-jr93-m5j4)), pulled in by `firebase-tools` and `typescript-eslint`. They run only on developer machines and in CI. `npm audit fix --force` is not applied because it would downgrade `firebase-tools` from 16 to 13.
 
-- `glob` 9.0.0–13.0.7, [GHSA-3g3m-2fjr-6pw4](https://github.com/advisories/GHSA-3g3m-2fjr-6pw4), via `firebase-tools` (`archiver`, `exegesis`).
-- `minimatch` 7.0.0–11.0.7, [GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249) and [GHSA-c859-jr93-m5j4](https://github.com/advisories/GHSA-c859-jr93-m5j4), via `firebase-tools` and `typescript-eslint`.
+## Production recommendations
 
-**Exposure:** these packages run only on developer machines and in CI, against the project's own files. None of them is included in the deployed application.
-
-**Mitigation:**
-
-- `npm audit fix --force` is not applied, because it would downgrade `firebase-tools` from 16 to 13, a breaking change.
-- The audit is repeated before release, and the affected tools are updated when fixed versions are published.
+- Send submissions through a server function that verifies the guest's Firebase ID token, checks the reservation, keeps the credential in Secret Manager and adds an idempotency key ([production design](architecture.md#production-design-not-implemented)).
+- Replace pre-created accounts with reservation-bound invitation links.
+- Add a full Content Security Policy with Angular's hash or nonce support.

@@ -1,6 +1,6 @@
 // Airline suggestions and the flight-number prefix check. Suggestions only: any airline name is accepted.
 // Every code checked against IATA's public code search on 2026-12-22; sources and flagged codes:
-// docs/design/README.md, "Airline list".
+// docs/architecture.md, ADR-002.
 
 export interface Airline {
   /** Two-character IATA designator, as printed at the start of a flight number. */
