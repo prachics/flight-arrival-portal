@@ -1,6 +1,5 @@
-// Flight form rules: hard validation, soft warnings and display formatting (docs/architecture.md,
-// Validation). No Date objects are used for the guest's values, so a time zone can never shift
-// the arrival date.
+// Flight form rules: hard validation, soft warnings and display formatting. No Date objects are
+// used for the guest's values, so a time zone can never shift the arrival date.
 
 import { airlineForFlightNumber, findAirline } from './airlines';
 

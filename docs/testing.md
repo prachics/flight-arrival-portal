@@ -1,17 +1,17 @@
 # Testing
 
-Status on 2026-12-23. Production runs commit `3d33734`. The [rejection fix](#rejection-fix) changes the flight page, so production and the sandbox need a redeploy; the deployed commit is recorded here after that. A check is marked passed only after it has been performed.
+Status on 2026-12-23. Production runs commit `3d33734`. The [rejection fix](#rejection-fix) is deployed to the sandbox; production needs a redeploy, and the deployed commit is recorded here after that. A check is marked passed only after it has been performed.
 
 ## Summary
 
-| Evidence      | Result                                                                                                                                                                                          |
-| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Unit tests    | 272 pass (Vitest, 14 files). Firebase and the assessment API are replaced by fakes.                                                                                                             |
-| Browser tests | 27 pass (Playwright, Chromium): desktop, phone (Pixel 7) and mock-mode projects, against the Firebase Auth Emulator. Requests outside the app and emulator are blocked.                         |
-| CI            | Lint, unit tests, sandbox and production builds, a production bundle scan and the browser tests on every pull request. Green on `main` at `3d33734`; the rejection fix is pending CI on PR #21. |
-| Live API      | One submission, HTTP 200 `true` ([details](#live-api)).                                                                                                                                         |
-| Manual checks | Sign-in, form, outcomes, airline suggestions and accessibility on desktop Chrome and iPhone Safari ([details](#manual-checks)).                                                                 |
-| Production    | Bundle, routes and headers checked after the 2026-12-23 deploy. Sign-in with the delivery accounts: pending.                                                                                    |
+| Evidence      | Result                                                                                                                                                                          |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Unit tests    | 272 pass (Vitest, 14 files). Firebase and the assessment API are replaced by fakes.                                                                                             |
+| Browser tests | 27 pass (Playwright, Chromium): desktop, phone (Pixel 7) and mock-mode projects, against the Firebase Auth Emulator. Requests outside the app and emulator are blocked.         |
+| CI            | Lint, unit tests, sandbox and production builds, a production bundle scan and the browser tests on every pull request. Green on `main` at `3d33734` and on PR #21 at `91312f6`. |
+| Live API      | One submission, HTTP 200 `true` ([details](#live-api)).                                                                                                                         |
+| Manual checks | Sign-in, form, outcomes, airline suggestions and accessibility on desktop Chrome and iPhone Safari ([details](#manual-checks)).                                                 |
+| Production    | Bundle, routes and headers checked after the 2026-12-23 deploy. Sign-in with the delivery accounts: pending.                                                                    |
 
 ## Commands
 
@@ -82,11 +82,4 @@ The rejection and error answers were not provoked on purpose, so they are verifi
 
 PR #21 stops a rejection (2xx `false`) from being treated as a possible duplicate. Before it, review after a rejection warned that the earlier attempt "may have been received", and a reload showed "We couldn't confirm". Now a rejection leaves the warning and the marker as they were before that attempt, so an earlier unresolved attempt keeps its warning. Six of the new or changed unit tests failed on the earlier code and pass with the fix; lint, both builds and the bundle scan pass.
 
-Sandbox recheck after the redeploy:
-
-| #   | Check                                                                | Expected                                                | Result  |
-| --- | -------------------------------------------------------------------- | ------------------------------------------------------- | ------- |
-| R1  | `?mock=reject`, Edit details, review                                 | No duplicate warning                                    | Pending |
-| R2  | `?mock=reject`, then reload                                          | The empty form                                          | Pending |
-| R3  | `?mock=server`, then `?mock=reject` after "Enter your details again" | The warning stays; a reload shows "We couldn't confirm" | Pending |
-| R4  | `?mock=invalid` and `?mock=server`: review, then reload              | Unchanged: the warning, and "We couldn't confirm"       | Pending |
+Rechecked on the sandbox redeploy: pass.
