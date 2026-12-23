@@ -1,15 +1,23 @@
 <header class="appbar">
-  <span class="brand">
-    <span class="mark"
-      ><svg class="i" aria-hidden="true"><use href="#plane" /></svg
-    ></span>
-    Flight Arrival Details
-  </span>
-  @if (auth.uid()) {
-    <button type="button" class="btn-sm" [disabled]="submission.inFlight()" (click)="signOut()">
-      Sign out
-    </button>
-  }
+  <div class="bar-in">
+    <span class="brand">
+      <span class="mark"
+        ><svg class="i" aria-hidden="true"><use href="#plane" /></svg
+      ></span>
+      Flight Arrival Details
+    </span>
+    @if (auth.uid()) {
+      <!-- Beside Sign out on wide screens, a line of its own under the bar on phones. -->
+      @if (auth.email(); as email) {
+        <p class="who">
+          Signed in as <b>{{ email }}</b>
+        </p>
+      }
+      <button type="button" class="quiet" [disabled]="submission.inFlight()" (click)="signOut()">
+        Sign out
+      </button>
+    }
+  </div>
 </header>
 @if (demoBanner) {
   <p class="demo-banner">{{ demoBanner }}</p>

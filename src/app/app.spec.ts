@@ -139,6 +139,20 @@ describe('App: sign-in and protected route', () => {
     expect(router.url).toBe('/flight');
     expect(heading()).toBe('Your arrival flight');
     expect(signOutButton()).toBeDefined();
+    expect(el.querySelector('header .who')?.textContent?.trim()).toBe(
+      'Signed in as guest@example.com',
+    );
+  });
+
+  it('the account line shows only while signed in, and goes with sign-out', async () => {
+    fake.email = 'restored@example.com';
+    fake.becomeReady('uid-1');
+    await open('/flight');
+    expect(el.querySelector('header .who')?.textContent).toContain('restored@example.com');
+
+    signOutButton()!.click();
+    await settle();
+    expect(el.querySelector('header .who')).toBeNull();
   });
 
   it('mock builds show the demo banner (tests run with the development environment)', async () => {

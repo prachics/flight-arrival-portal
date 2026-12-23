@@ -26,24 +26,31 @@ This file is the single source for design rules, response handling and guest-fac
 
 ## Tokens
 
-| Token         | Value                                      | Use                                 | Contrast                      |
-| ------------- | ------------------------------------------ | ----------------------------------- | ----------------------------- |
-| `--green-800` | `#1F4D1C`                                  | headings                            | 9.8:1 on white                |
-| `--green-700` | `#2A6226`                                  | primary button, current step, icons | 7.3:1 with white text         |
-| `--green-50`  | `#EAF4E8`                                  | success hero, done steps            | green-700 text 6.5:1          |
-| `--text`      | `#1F2937`                                  | body                                | 13.8:1 on page                |
-| `--muted`     | `#4B5563`                                  | hints                               | 7.1:1 on page, 7.6:1 on white |
-| `--border`    | `#6B7280`                                  | inputs, step outlines               | 4.8:1 (needs 3:1)             |
-| `--line`      | `#E5E7EB`                                  | decorative dividers only            | n/a                           |
-| `--page`      | `#FAF8F4`                                  | page background                     | n/a                           |
-| error         | `#B42318` / text `#8F1D14` / bg `#FEF3F2`  | errors                              | 6.6:1 / 8.2:1                 |
-| warning       | `#A15C07` / text `#5C3A00` / bg `#FFF8E6`  | soft warnings, uncertain            | icon 4.9:1 / text 9.6:1       |
-| info          | `#2F55A8` / text `#1E3A8A` / bg `#EEF4FF`  | offline                             | icon 6.4:1 / text 9.4:1       |
-| focus         | `#1D4ED8`, 2 px ring with a 3 px white gap | every focusable element             | 6.7:1                         |
+| Token         | Value                                                     | Use                                 | Contrast                      |
+| ------------- | --------------------------------------------------------- | ----------------------------------- | ----------------------------- |
+| `--green-800` | `#1F4D1C`                                                 | headings                            | 9.8:1 on white                |
+| `--green-700` | `#2A6226`                                                 | primary button, current step, icons | 7.3:1 with white text         |
+| `--green-50`  | `#EAF4E8`                                                 | success hero, done steps            | green-700 text 6.5:1          |
+| `--green-25`  | `#F3F8F1`                                                 | panels, "all fixed" box             | lighter than green-50         |
+| `--text`      | `#1F2937`                                                 | body                                | 13.8:1 on page                |
+| `--muted`     | `#4B5563`                                                 | hints                               | 7.1:1 on page, 7.6:1 on white |
+| `--border`    | `#6B7280`                                                 | inputs, step outlines               | 4.8:1 (needs 3:1)             |
+| `--line`      | `#E5E7EB`                                                 | decorative dividers only            | n/a                           |
+| `--card-line` | `#E7E4DC`                                                 | card outline (decoration only)      | n/a                           |
+| `--page`      | `#FAF8F4`                                                 | page background                     | n/a                           |
+| error         | `#B42318` / text `#8F1D14` / bg `#FEF3F2`                 | errors                              | 6.6:1 / 8.2:1                 |
+| warning       | `#A15C07` / text `#5C3A00` / bg `#FFF8E6`                 | soft warnings, uncertain            | icon 4.9:1 / text 9.6:1       |
+| info          | `#2F55A8` / text `#1E3A8A` / bg `#EEF4FF`                 | offline                             | icon 6.4:1 / text 9.4:1       |
+| focus         | `#1D4ED8`, 2 px ring with a 3 px gap; inputs 3 px at 1 px | every focusable element             | 6.7:1                         |
 
-- **Type:** system font stack only, with no web fonts. Body and labels 17 px, hints 15 px, summary values 18 px, headings 25 px, success heading 28 px.
-- **Targets:** inputs 48 px, buttons 52 px, small buttons (Sign out, Show) 44 px.
-- **Header on narrow screens:** 56 px tall at 480 px and below; Sign out never wraps; the decorative plane icon is hidden below 360 px so the name stays on one line.
+- **Spacing:** 4, 8, 12, 16, 24, 32, 40 px (`--s1` to `--s7`).
+- **Shape:** cards 16 px radius with a 1 px `--card-line` outline and no shadow; panels 12 px; controls 10 px.
+- **Type:** system font stack only, with no web fonts. Body 17 px (16 px below 768 px), labels 16 px bold, hints 15 px, summary values 18 px, page headings 34 px (28 px on phones), success heading 28 px.
+- **Targets:** inputs and main buttons 50 px (`--ctl-h`); quiet buttons (Sign out) and small buttons 44 px.
+- **Alerts:** one family: tinted background, 1 px outline in the tone colour, 4 px left edge. Tones: error, warning, info, ok (green).
+- **Width:** content at most 720 px (`--w-flow`); sign-in 500 px (`--w-auth`).
+- **Header:** the name, then "Signed in as {email}" in muted text and a quiet Sign out text button. Below 768 px the account line moves to a thin strip of its own under the bar (cut with … if long); Sign out never wraps; the decorative plane icon is hidden below 360 px so the name stays on one line. The email is the guest's own, from their Firebase account; nothing else about them is shown.
+- **Progress on phones:** the same list shows only the current step, as "Step 2 of 3" and its name over a progress bar.
 - **Icons:** inline SVG line icons from one sprite, `stroke: currentColor`. No emoji.
 - **Motion:** only the submit spinner moves. It stops under `prefers-reduced-motion`.
 
@@ -53,7 +60,7 @@ This file is the single source for design rules, response handling and guest-fac
 - Date and time keep the browser's native pickers. iPhone Safari gives them an intrinsic width and centred text, so there they lose the native box, fill the column like every other input, and show a calendar or clock icon; an empty control shows nothing until a value is picked, so it never looks filled before the form has a value.
 - Desktop: every screen uses the same card centred at about 640 px. The form alone adds a help panel. Review and outcome screens stay one column, with buttons side by side.
 - Outcome summaries show the four key rows (airline, flight number, arrival, people); Success adds Comments when they were entered. Review shows every field, and a blank comment shows as "Not provided".
-- **Progress steps (Flight → Review → Done)** are centred (at most 420 px wide) and shown on Form, Errors, Review, Submitting, Uncertain, Not accepted and Offline. They are **hidden** on:
+- **Progress steps (Flight details → Review → Done)** are centred (at most 420 px wide) and shown on Form, Errors, Review, Submitting, Uncertain, Not accepted and Offline. They are **hidden** on:
   - Checking your sign-in, and Sign in, because the journey hasn't started.
   - Service problem, because it is a system state, not a step.
   - Success and Already submitted, so the green check is the first thing seen.

@@ -3,10 +3,12 @@
   --green-800: #1f4d1c;
   --green-700: #2a6226;
   --green-50: #eaf4e8;
+  --green-25: #f3f8f1; /* panels; lighter than green-50, so text on it only gains contrast */
   --text: #1f2937;
   --muted: #4b5563;
   --border: #6b7280;
   --line: #e5e7eb;
+  --card-line: #e7e4dc; /* card outline: decoration only, the content carries the meaning */
   --page: #faf8f4;
   --surface: #ffffff;
   --error: #b42318;
@@ -19,7 +21,21 @@
   --info-text: #1e3a8a;
   --info-bg: #eef4ff;
   --focus: #1d4ed8;
-  --radius: 10px;
+  /* spacing */
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 24px;
+  --s6: 32px;
+  --s7: 40px;
+  /* shape and size */
+  --r-card: 16px;
+  --r-panel: 12px;
+  --r-ctl: 10px;
+  --ctl-h: 50px; /* inputs and main buttons; quiet buttons and links are at least 44 px */
+  --w-auth: 500px;
+  --w-flow: 720px;
   --font: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
 }
 
@@ -67,47 +83,88 @@ svg.i {
 
 /* ---- shell ---- */
 .appbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  min-height: 64px;
-  padding: 8px 16px;
   background: var(--surface);
   border-bottom: 1px solid var(--line);
 }
+.bar-in {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--s4);
+  max-width: 1120px;
+  min-height: 68px;
+  margin: 0 auto;
+  padding: var(--s2) var(--s5);
+}
 .brand {
   display: flex;
+  flex: 1;
   align-items: center;
-  gap: 10px;
-  min-width: 0; /* the name may wrap; the Sign out button never does */
+  gap: var(--s3);
+  min-width: 0; /* the name may wrap; Sign out never does */
+  font-size: 18px;
   font-weight: 700;
   color: var(--green-800);
-}
-.appbar .btn-sm {
-  flex: none;
-  white-space: nowrap;
 }
 .brand .mark {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--r-ctl);
   background: var(--green-50);
   color: var(--green-700);
 }
+.who {
+  min-width: 0;
+  max-width: 40ch;
+  margin: 0;
+  overflow: hidden;
+  font-size: 15px;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.who b {
+  font-weight: 600;
+  color: var(--text);
+}
+/* A quiet text button: Sign out in the header. */
+.quiet {
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 var(--s2);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--green-800);
+  background: none;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.quiet:hover {
+  text-decoration: underline;
+}
+.quiet:disabled {
+  color: #9ca3af; /* disabled while sending; inactive controls are exempt from contrast minimums */
+  text-decoration: none;
+  cursor: not-allowed;
+}
 main {
-  max-width: 688px;
+  max-width: calc(var(--w-flow) + 2 * var(--s5));
   margin: 0 auto;
-  padding: 20px 16px 32px;
+  padding: var(--s6) var(--s5) var(--s7);
 }
 .checking {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 16px;
-  padding-top: 25vh;
+  gap: var(--s4);
+  padding-top: 22vh;
   color: var(--muted);
 }
 .checking p {
@@ -116,17 +173,16 @@ main {
 
 /* ---- content ---- */
 .card {
-  padding: 24px 20px;
+  padding: var(--s7);
   background: var(--surface);
-  border-radius: var(--radius);
-  box-shadow:
-    0 1px 3px rgb(0 0 0 / 0.06),
-    0 1px 2px rgb(0 0 0 / 0.04);
+  border: 1px solid var(--card-line);
+  border-radius: var(--r-card);
 }
 h1 {
-  margin: 0 0 8px;
-  font-size: 25px;
-  line-height: 1.25;
+  margin: 0 0 var(--s2);
+  font-size: 34px;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
   color: var(--green-800);
 }
 .lead {
@@ -161,24 +217,23 @@ h1 {
 label {
   display: block;
   margin-bottom: 2px;
-  font-weight: 600;
+  font-size: 16px;
+  font-weight: 700;
 }
 .input {
   width: 100%;
-  min-height: 48px;
-  padding: 10px 12px;
+  min-height: var(--ctl-h);
+  padding: 10px 14px;
   font: inherit;
   color: var(--text);
   background: #fff;
   border: 1.5px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--r-ctl);
 }
+/* An outline, not a shadow, so it also shows in forced-colors (high contrast) mode. */
 .input:focus-visible {
-  outline: none;
-  border-color: var(--focus);
-  box-shadow:
-    0 0 0 3px #fff,
-    0 0 0 5px var(--focus);
+  outline: 3px solid var(--focus);
+  outline-offset: 1px;
 }
 .input.invalid {
   border: 2px solid var(--error);
@@ -245,17 +300,21 @@ input[type='time'].input {
   justify-content: center;
   gap: 8px;
   width: 100%;
-  min-height: 52px;
-  padding: 12px 16px;
+  min-height: var(--ctl-h);
+  padding: 10px var(--s5);
   font: inherit;
   font-weight: 700;
   border: 2px solid var(--green-700);
-  border-radius: 8px;
+  border-radius: var(--r-ctl);
   cursor: pointer;
 }
 .btn.primary {
   color: #fff;
   background: var(--green-700);
+}
+.btn.primary:hover {
+  background: var(--green-800);
+  border-color: var(--green-800);
 }
 .btn:disabled,
 .btn.busy {
@@ -314,15 +373,17 @@ input[type='time'].input {
 /* ---- alerts ---- */
 .alert {
   display: flex;
-  gap: 12px;
-  margin-bottom: 20px;
-  padding: 14px;
+  gap: var(--s3);
+  margin-bottom: var(--s5);
+  padding: var(--s4);
   font-size: 16px;
-  border-radius: 8px;
+  border: 1px solid;
+  border-left-width: 4px;
+  border-radius: var(--r-ctl);
 }
 /* Holds the flight error summary's height; the box inside fits its text. */
 .summary-space {
-  margin-bottom: 20px;
+  margin-bottom: var(--s5);
 }
 .summary-space > .alert {
   margin: 0;
@@ -330,7 +391,7 @@ input[type='time'].input {
 .alert.error {
   color: var(--error-text);
   background: var(--error-bg);
-  border: 2px solid var(--error);
+  border-color: var(--error);
 }
 .alert > svg {
   flex: none;
@@ -344,7 +405,7 @@ input[type='time'].input {
 .alert.warning {
   color: var(--warn-text);
   background: var(--warn-bg);
-  border: 2px solid var(--warn);
+  border-color: var(--warn);
 }
 .alert.warning > svg {
   color: var(--warn);
@@ -352,10 +413,18 @@ input[type='time'].input {
 .alert.info {
   color: var(--info-text);
   background: var(--info-bg);
-  border: 2px solid var(--info);
+  border-color: var(--info);
 }
 .alert.info > svg {
   color: var(--info);
+}
+.alert.ok {
+  color: var(--green-800);
+  background: var(--green-25);
+  border-color: var(--green-700);
+}
+.alert.ok > svg {
+  color: var(--green-700);
 }
 .alert h1,
 .alert h2 {
@@ -408,11 +477,13 @@ h1[tabindex='-1']:focus {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   max-width: 420px;
-  margin: 0 auto 20px; /* centred on every screen that shows it */
+  margin: 0 auto var(--s5); /* centred on every screen that shows it */
   padding: 0;
   list-style: none;
+  counter-reset: step;
 }
 .steps li {
+  counter-increment: step;
   position: relative;
   display: flex;
   flex-direction: column;
@@ -460,7 +531,7 @@ h1[tabindex='-1']:focus {
 }
 .steps .cur {
   font-weight: 700;
-  color: var(--text);
+  color: var(--green-800);
 }
 .steps .cur .dot {
   color: #fff;
@@ -519,11 +590,11 @@ textarea.input {
 
 /* ---- outcomes ---- */
 .hero {
-  margin: -24px -20px 20px;
-  padding: 28px 20px 22px;
+  margin: calc(-1 * var(--s7)) calc(-1 * var(--s7)) var(--s5);
+  padding: 28px var(--s5) 22px;
   text-align: center;
   background: var(--green-50);
-  border-radius: var(--radius) var(--radius) 0 0;
+  border-radius: var(--r-card) var(--r-card) 0 0;
 }
 .hero .ok {
   display: inline-flex;
@@ -645,7 +716,8 @@ textarea.input {
   padding: 20px;
   font-size: 16px;
   background: var(--surface);
-  border-radius: var(--radius);
+  border: 1px solid var(--card-line);
+  border-radius: var(--r-card);
 }
 .aside h2 {
   margin: 0 0 10px;
@@ -663,21 +735,90 @@ textarea.input {
   margin: 0;
 }
 
-@media (max-width: 480px) {
-  .appbar {
-    min-height: 56px;
-    padding: 6px 12px;
-  }
-  .brand {
-    gap: 8px;
+@media (max-width: 767px) {
+  body {
     font-size: 16px;
   }
+  .bar-in {
+    min-height: 60px;
+    padding: var(--s2) var(--s4) 0;
+  }
+  .brand {
+    gap: 10px;
+    font-size: 17px;
+  }
   .brand .mark {
-    width: 32px;
-    height: 32px;
+    width: 36px;
+    height: 36px;
+  }
+  .brand,
+  .quiet {
+    margin-bottom: var(--s2);
+  }
+  /* A line of its own under the bar. */
+  .who {
+    order: 3;
+    flex-basis: calc(100% + 2 * var(--s4));
+    max-width: none;
+    margin: 0 calc(-1 * var(--s4));
+    padding: 6px var(--s4);
+    font-size: 14px;
+    border-top: 1px solid var(--line);
+  }
+  .who b {
+    font-weight: 400;
+    color: inherit;
   }
   main {
-    padding: 16px 12px 28px;
+    padding: var(--s5) var(--s4) var(--s6);
+  }
+  .card {
+    padding: var(--s5) var(--s4);
+    border-radius: 14px;
+  }
+  .hero {
+    margin: calc(-1 * var(--s5)) calc(-1 * var(--s4)) var(--s5);
+    border-radius: 14px 14px 0 0;
+  }
+  h1 {
+    font-size: 28px;
+  }
+  /* Progress: "Step 2 of 3" and the current step's name over a bar, from the same list. */
+  .steps {
+    display: block;
+    max-width: none;
+  }
+  .steps li {
+    display: none;
+  }
+  .steps li.cur {
+    display: flex;
+    flex-direction: row;
+    justify-content: space-between;
+  }
+  .steps li.cur .dot {
+    display: none;
+  }
+  .steps li.cur::before {
+    content: 'Step ' counter(step) ' of 3';
+    position: static;
+    width: auto;
+    height: auto;
+    background: none;
+  }
+  .steps::after {
+    content: '';
+    display: block;
+    height: 6px;
+    margin-top: var(--s2);
+    border-radius: 3px;
+    background: linear-gradient(to right, var(--green-700) var(--p, 33.4%), #dbe7d8 0);
+  }
+  .steps:has(.cur:nth-child(2)) {
+    --p: 66.7%;
+  }
+  .steps:has(.cur:nth-child(3)) {
+    --p: 100%;
   }
 }
 
@@ -693,12 +834,6 @@ textarea.input {
   }
   main:has(.with-aside) {
     max-width: 1040px;
-  }
-  .card {
-    padding: 32px;
-  }
-  .hero {
-    margin: -32px -32px 24px;
   }
   .with-aside {
     display: grid;
