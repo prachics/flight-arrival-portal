@@ -4,7 +4,7 @@
 
 Vacation guests sign in and share the flight they arrive on. The app guides them through the details that are most often entered wrong, shows exactly what will be sent, and gives an honest result with a clear next step.
 
-Built by Prachi Saibewar with Angular and Firebase as a coding assessment for Monster Reservations Group.
+Built with Angular and Firebase by Prachi Saibewar as a coding assessment for Monster Reservations Group.
 
 **Live app:** https://flight-arrival-portal.web.app · **Sandbox (nothing is sent):** https://flight-arrival-portal--uat-wagiswjx.web.app
 
@@ -114,3 +114,7 @@ npm run e2e                       # browser tests, using the Firebase Auth Emula
 - [Security](docs/security.md): token exposure, headers, duplicate submissions and dependency audit
 - [Testing](docs/testing.md): final verification summary, then the detailed records
 - [Design](docs/design/README.md): principles, outcome mapping, navigation rules and the copy deck
+
+## AI assistance
+
+Developed with an AI coding assistant for planning, code generation and review. I reviewed, tested and committed every change.
