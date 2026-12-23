@@ -1,3 +1,5 @@
+import { Location } from '@angular/common';
+import { provideLocationMocks } from '@angular/common/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -48,11 +50,15 @@ describe('FlightPage: submission and outcomes', () => {
         { provide: AUTH_BACKEND, useValue: fake },
         { provide: CHALLENGE_API, useValue: { url: CHALLENGE_URL, token } },
         provideRouter([{ path: 'sign-in', children: [] }]),
+        provideLocationMocks(),
         provideHttpClient(),
         provideHttpClientTesting(),
       ],
     });
     await TestBed.inject(AuthService).whenReady();
+    // As at app start: the router follows browser Back and Forward (review has its own entry).
+    TestBed.inject(Router).initialNavigation();
+    await new Promise((resolve) => setTimeout(resolve));
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(FlightPage);
     el = fixture.nativeElement;
@@ -94,17 +100,18 @@ describe('FlightPage: submission and outcomes', () => {
     });
     afterEach(() => http.match(CHALLENGE_URL).forEach((r) => r.flush('true')));
 
-    it('shows Submitting…, keeps focusable, hides Edit details and announces sending', () => {
-      const busy = el.querySelector<HTMLButtonElement>('.actions .btn.primary')!;
-      expect(busy.textContent!.trim()).toBe('Submitting…');
+    it('shows Sending…, keeps focusable, hides Back and the Change buttons, announces sending', () => {
+      const busy = el.querySelector<HTMLButtonElement>('.review-actions .btn.primary')!;
+      expect(busy.textContent!.trim()).toBe('Sending…');
       expect(busy.getAttribute('aria-disabled')).toBe('true');
-      expect(button('Edit details')).toBeUndefined();
+      expect(button('Back to flight details')).toBeUndefined();
+      expect(el.querySelector('.rows .change')).toBeNull();
       expect(el.querySelector('.sending')!.textContent).toBe(SENDING_TEXT);
       expect(live()).toBe(SENDING_TEXT);
     });
 
     it('pressing the button again sends nothing more', async () => {
-      el.querySelector<HTMLButtonElement>('.actions .btn.primary')!.click();
+      el.querySelector<HTMLButtonElement>('.review-actions .btn.primary')!.click();
       await settle();
       expect(http.match(CHALLENGE_URL)).toHaveLength(1);
     });
@@ -135,7 +142,7 @@ describe('FlightPage: submission and outcomes', () => {
       expect(live()).toBe("You're all set");
       expect(title()).toBe("You're all set – Flight Arrival Details");
       expect(steps()).toBeNull();
-      expect(rows()).toEqual(['Airline', 'Flight number', 'Arrival', 'People']); // no comments given
+      expect(rows()).toEqual(['Airline', 'Flight number', 'Arrival', 'Travelers']); // no comments given
       expect(el.querySelector('.lead')!.textContent!.trim()).toBe(
         "There's nothing else you need to do. This doesn't confirm an airport pickup.",
       );
@@ -152,7 +159,7 @@ describe('FlightPage: submission and outcomes', () => {
           'Airline: American Airlines',
           'Flight number: AA1234',
           'Arrival: Thursday, January 15, 2099, 2:30 PM local time',
-          'People: 2',
+          'Travelers: 2',
         ].join('\n'),
       );
       expect(el.querySelector('.copy-status')!.textContent).toBe('Flight summary copied.');
@@ -172,7 +179,7 @@ describe('FlightPage: submission and outcomes', () => {
     await toReview();
     await confirm();
     await answer('true');
-    expect(rows()).toEqual(['Airline', 'Flight number', 'Arrival', 'People', 'Comments']);
+    expect(rows()).toEqual(['Airline', 'Flight number', 'Arrival', 'Travelers', 'Comments']);
     expect(el.querySelector('.sum')!.textContent).toContain('Traveling with an infant');
     button('Copy flight summary')!.click();
     await settle();
@@ -204,7 +211,7 @@ describe('FlightPage: submission and outcomes', () => {
       expect(document.activeElement).toBe(heading());
       expect(live()).toBe(headingText());
       expect(steps()).not.toBeNull();
-      expect(rows()).toEqual(['Airline', 'Flight number', 'Arrival', 'People']);
+      expect(rows()).toEqual(['Airline', 'Flight number', 'Arrival', 'Travelers']);
       expect(el.querySelector('.duplicate-risk')!.textContent).toBe(
         'If you try again, your details may be sent twice.',
       );
@@ -216,7 +223,7 @@ describe('FlightPage: submission and outcomes', () => {
       button('Review and try again')!.click();
       await settle();
       http.expectNone(CHALLENGE_URL);
-      expect(headingText()).toBe('Check your details');
+      expect(headingText()).toBe('Review your flight details');
       expect(document.activeElement).toBe(heading());
       expect(el.querySelector('.lead')!.textContent).toContain(
         "You've already tried to send your details once.",
@@ -224,7 +231,7 @@ describe('FlightPage: submission and outcomes', () => {
       expect(el.querySelector('.alert.warning')!.textContent).toContain(
         'your details may be sent twice',
       );
-      expect(el.querySelector('.sum')!.textContent).toContain('American Airlines');
+      expect(el.querySelector('.rows')!.textContent).toContain('American Airlines');
 
       await confirm();
       await answer('true');
@@ -277,9 +284,11 @@ describe('FlightPage: submission and outcomes', () => {
     button('Review and try again')!.click();
     await settle();
     http.expectNone(CHALLENGE_URL);
-    expect(headingText()).toBe('Check your details');
+    expect(headingText()).toBe('Review your flight details');
     expect(el.querySelector('.alert.warning')).toBeNull(); // nothing was sent, so no duplicate risk
-    expect(el.querySelector('.lead')!.textContent).toContain('Make sure everything matches');
+    expect(el.querySelector('.lead')!.textContent).toContain(
+      'Check that these details match your booking',
+    );
   });
 
   const NOT_FOR_GUESTS = /isn't something you can fix|set ?up|token|HTTP|error \d|\b(401|403)\b/i;
@@ -357,7 +366,7 @@ describe('FlightPage: submission and outcomes', () => {
       expect(warning()).toContain('your details may be sent twice');
       expect(el.querySelector('.lead')!.textContent).toContain("You've already tried");
 
-      button('Edit details')!.click(); // still there after another trip through the form
+      button('Back to flight details')!.click(); // still there after another trip through the form
       await settle();
       el.querySelector<HTMLButtonElement>('button[type=submit]')!.click();
       await settle();
@@ -426,5 +435,54 @@ describe('FlightPage: submission and outcomes', () => {
     expect(TestBed.inject(Router).url).toBe('/sign-in');
     expect(el.textContent).not.toContain("You're all set");
     expect(sessionStorage.getItem(MARKER_KEY)).toBeNull();
+  });
+
+  describe('browser Back and Forward around sending', () => {
+    const location = () => TestBed.inject(Location);
+
+    it('after success, Back and Forward keep the success screen: nothing to send again', async () => {
+      await create();
+      await toReview();
+      await confirm();
+      await answer('true');
+      expect(headingText()).toBe("You're all set");
+      location().back();
+      await settle();
+      expect(headingText()).toBe("You're all set");
+      location().forward();
+      await settle();
+      expect(headingText()).toBe("You're all set");
+      http.expectNone(CHALLENGE_URL);
+    });
+
+    it('Back while sending changes nothing, and only one request is sent', async () => {
+      await create();
+      await toReview();
+      await confirm();
+      location().back();
+      await settle();
+      expect(headingText()).toBe('Review your flight details');
+      await answer('false');
+      expect(headingText()).toBe('Your details were not accepted');
+      http.expectNone(CHALLENGE_URL);
+    });
+
+    it('after a rejection, Back shows the form; Forward shows review with the earlier-attempt warning', async () => {
+      await create();
+      await toReview();
+      await confirm();
+      await answer('false');
+      location().back();
+      await settle();
+      expect(headingText()).toBe('Your arrival flight');
+      expect(field('airline').value).toBe('American Airlines');
+      location().forward();
+      await settle();
+      expect(headingText()).toBe('Review your flight details');
+      expect(el.querySelector('.alert.warning')!.textContent).toContain(
+        'Your earlier attempt may have been received',
+      );
+      http.expectNone(CHALLENGE_URL);
+    });
   });
 });

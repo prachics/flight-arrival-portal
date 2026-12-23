@@ -2,11 +2,15 @@ import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Title } from '@angular/platform-browser';
-import { provideRouter } from '@angular/router';
+import { Location } from '@angular/common';
+import { provideLocationMocks } from '@angular/common/testing';
+import { Router, provideRouter } from '@angular/router';
 import { FakeAuthBackend } from '../../testing/fake-auth-backend';
 import { AUTH_BACKEND } from '../auth/auth-backend';
 import { AuthService } from '../auth/auth.service';
-import { FLIGHT_TITLE, FlightPage, REVIEW_TITLE } from './flight-page';
+import { FLIGHT_TITLE } from '../page-title';
+import { UnsavedEntries } from '../unsaved-entries';
+import { FlightPage, REVIEW_TITLE } from './flight-page';
 
 describe('FlightPage', () => {
   let fixture: ComponentFixture<FlightPage>;
@@ -43,9 +47,9 @@ describe('FlightPage', () => {
     type('numOfGuests', ' 02 ');
   };
   const summaryRows = () =>
-    [...el.querySelectorAll('.sum > div')].map((row) => [
+    [...el.querySelectorAll('.rows > div')].map((row) => [
       row.querySelector('dt')!.textContent!.trim(),
-      row.querySelector('dd')!.textContent!.replace(/\s+/g, ' ').trim(),
+      row.querySelector('dd:not(.change)')!.textContent!.replace(/\s+/g, ' ').trim(),
     ]);
 
   beforeEach(async () => {
@@ -56,11 +60,15 @@ describe('FlightPage', () => {
       providers: [
         { provide: AUTH_BACKEND, useValue: fake },
         provideRouter([]),
+        provideLocationMocks(),
         provideHttpClient(),
         provideHttpClientTesting(),
       ],
     });
     await TestBed.inject(AuthService).whenReady();
+    // As at app start: the router follows browser Back and Forward (review has its own entry).
+    TestBed.inject(Router).initialNavigation();
+    await new Promise((resolve) => setTimeout(resolve));
     fixture = TestBed.createComponent(FlightPage);
     el = fixture.nativeElement;
     await fixture.whenStable();
@@ -78,22 +86,40 @@ describe('FlightPage', () => {
     ])
       expect(field(id).getAttribute('aria-describedby'), id).toBe(`${id}-hint`);
     expect(el.querySelector('#arrivalDate-hint')!.textContent).toContain(
-      'On an overnight flight, this may be the day after you leave.',
+      'After an overnight flight, this may be the day after you leave.',
     );
     expect(field('numOfGuests').getAttribute('inputmode')).toBe('numeric');
-    expect(el.querySelector('aside')!.textContent).toContain('Where to find this');
   });
 
-  it('narrow screens get the booking guide as a collapsed section before the first field', () => {
-    const guide = el.querySelector<HTMLDetailsElement>('details.guide')!;
-    expect(guide.open).toBe(false);
-    expect(guide.querySelector('summary')!.textContent).toContain('Where to find these details');
+  it('one collapsed help card, above the form on every screen size', () => {
+    const help = el.querySelectorAll<HTMLDetailsElement>('details.help-card');
+    expect(help).toHaveLength(1);
+    expect(help[0].open).toBe(false);
+    expect(help[0].querySelector('summary')!.textContent).toContain(
+      'Need help finding your flight details?',
+    );
     expect(
-      guide.compareDocumentPosition(field('airline')) & Node.DOCUMENT_POSITION_FOLLOWING,
+      help[0].compareDocumentPosition(el.querySelector('form')!) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
-    // same content as the wide-screen side panel
-    expect(guide.querySelector('ul')!.textContent).toBe(el.querySelector('aside ul')!.textContent);
-    expect(guide.textContent).toContain('scheduled arrival time on your booking');
+    expect(el.querySelector('aside')).toBeNull();
+    // Only where to find the details: each rule is stated once, beside its field
+    expect(help[0].textContent).toContain('booking confirmation email or app');
+    for (const rule of ['connection', 'overnight', 'local time', 'scheduled', 'AA1234'])
+      expect(help[0].textContent, rule).not.toContain(rule);
+  });
+
+  it('groups the fields under Flight information and Travelers headings', () => {
+    expect([...el.querySelectorAll('form h2')].map((h) => h.textContent!.trim())).toEqual([
+      'Flight information',
+      'Travelers',
+    ]);
+    expect(el.querySelector('form .group-intro')!.textContent).toContain('enter the last flight');
+  });
+
+  it('starts at the heading: arriving from sign-in, focus is not left on the page body', async () => {
+    await settle();
+    expect(document.activeElement).toBe(heading());
+    expect(heading().textContent).toBe('Your arrival flight');
   });
 
   it('empty date and time controls are marked empty until the form has a value (Safari shows nothing then)', async () => {
@@ -111,19 +137,53 @@ describe('FlightPage', () => {
 
   it('arrival time hint asks for the scheduled time in destination local time', () => {
     expect(el.querySelector('#arrivalTime-hint')!.textContent!.replace(/\s+/g, ' ').trim()).toBe(
-      'The scheduled arrival time on your booking, in local time at the airport where you land',
+      'The scheduled time, in local time where you land.',
     );
   });
 
-  it('past dates stay selectable: no min or max on the date input, and a past date only warns', async () => {
-    expect(field('arrivalDate').hasAttribute('min')).toBe(false);
-    expect(field('arrivalDate').hasAttribute('max')).toBe(false);
+  it('past dates: before yesterday is refused, yesterday only warns (the destination may be a day behind)', async () => {
+    expect(field('arrivalDate').hasAttribute('min')).toBe(false); // the message explains, not the picker
     fillValid();
-    type('arrivalDate', '2000-01-01');
+    type('arrivalDate', '2098-05-30'); // "today" is 2098-06-01
     continueButton().click();
     await settle();
-    expect(heading().textContent).toBe('Check your details');
-    expect(el.querySelector('.review-warning')!.textContent).toContain('in the past');
+    expect(summaryLinks()).toEqual(["Arrival date can't be in the past"]);
+
+    type('arrivalDate', '2098-05-31');
+    continueButton().click();
+    await settle();
+    expect(heading().textContent).toBe('Review your flight details');
+    expect(el.querySelector('.rows .wmsg')!.textContent).toContain('in the past');
+  });
+
+  it('a listed airline typed loosely is sent, and shown in the form, by its listed name', async () => {
+    fillValid();
+    type('airline', 'delta airlines');
+    continueButton().click();
+    await settle();
+    expect(summaryRows()[0]).toEqual(['Airline', 'Delta Air Lines']);
+    button('Change airline').click();
+    await settle();
+    expect(field('airline').value).toBe('Delta Air Lines');
+  });
+
+  it('a number-only flight with a listed airline offers the code, and changes nothing until chosen', async () => {
+    fillValid();
+    type('airline', 'Delta Air Lines');
+    type('flightNumber', '1234');
+    leave('flightNumber');
+    await settle();
+    expect(field('flightNumber').value).toBe('1234');
+    button('Use DL1234').click();
+    await settle();
+    expect(field('flightNumber').value).toBe('DL1234');
+    expect(document.activeElement).toBe(field('flightNumber'));
+    expect(el.querySelector('#flightNumber-warning')).toBeNull();
+
+    type('airline', 'Synthetic Charter Air'); // unlisted: the warning, no offer
+    type('flightNumber', '1234');
+    await settle();
+    expect(el.querySelector('#flightNumber-warning')!.textContent).not.toContain('Use');
   });
 
   it('empty Continue: lists every error in order, focuses the summary, prefixes the title, stays on the form', async () => {
@@ -136,7 +196,7 @@ describe('FlightPage', () => {
       'Enter your flight number',
       'Enter your arrival date',
       'Enter your arrival time',
-      'Enter the number of people',
+      'Enter the number of travelers',
     ]);
     expect(document.activeElement).toBe(summary);
     expect(title()).toBe(`Error: ${FLIGHT_TITLE}`);
@@ -264,11 +324,74 @@ describe('FlightPage', () => {
         key('ArrowDown');
         await settle();
         const active = el.querySelector('[role=option][data-active=true]')!;
-        expect(active.textContent).toContain('Air India'); // third of Canada, France, India…
+        // The first arrow key highlights the first suggestion, the second moves to the next one
+        expect(active.textContent).toContain('Air France'); // second of Canada, France, India…
         expect(scrolled.at(-1)).toBe(active);
       } finally {
         delete proto.scrollIntoView;
       }
+    });
+
+    describe('manual selection: nothing is picked unless the guest chooses it', () => {
+      const list = () => el.querySelector<HTMLElement>('[role=listbox]')!;
+      const activeOption = () =>
+        el.querySelector(`#${field('airline').getAttribute('aria-activedescendant')}`);
+
+      it('a typed code still lists its airline first ("am" → Aeroméxico, then American)', async () => {
+        type('airline', 'am');
+        await settle();
+        expect(options().slice(0, 2)).toEqual([
+          'Aeroméxico, code AM',
+          'American Airlines, code AA',
+        ]);
+      });
+
+      it('before an arrow key, no suggestion is highlighted or announced', async () => {
+        type('airline', 'am');
+        await settle();
+        expect(field('airline').getAttribute('aria-activedescendant')).toBeNull();
+        expect(list().classList).not.toContain('navigated'); // the CSS shows no highlight
+      });
+
+      it('Enter before an arrow key keeps the typed text, closes the list and does not submit', async () => {
+        let submitted = false;
+        el.querySelector('form')!.addEventListener('submit', () => (submitted = true));
+        type('airline', 'am');
+        await settle();
+        const enter = key('Enter');
+        await settle();
+        expect(enter.defaultPrevented).toBe(true);
+        expect(field('airline').value).toBe('am');
+        expect(field('airline').getAttribute('aria-expanded')).toBe('false');
+        expect(submitted).toBe(false);
+        expect(el.querySelector('[aria-labelledby=error-summary-title]')).toBeNull();
+      });
+
+      it('the first arrow key highlights and announces the first suggestion; Enter then picks it', async () => {
+        type('airline', 'am');
+        await settle();
+        key('ArrowDown');
+        await settle();
+        expect(activeOption()?.textContent).toContain('Aeroméxico');
+        expect(list().classList).toContain('navigated');
+        key('Enter');
+        await settle();
+        expect(field('airline').value).toBe('Aeroméxico');
+      });
+
+      it('typing again hides the highlight until the next arrow key, which starts from the top', async () => {
+        type('airline', 'a');
+        await settle();
+        key('ArrowDown');
+        key('ArrowDown');
+        await settle();
+        type('airline', 'ai');
+        await settle();
+        expect(field('airline').getAttribute('aria-activedescendant')).toBeNull();
+        key('ArrowDown');
+        await settle();
+        expect(activeOption()?.textContent).toContain(options()[0].split(',')[0]);
+      });
     });
 
     it('free text: an unlisted airline shows no list, Enter is not blocked, and review shows it exactly', async () => {
@@ -283,11 +406,11 @@ describe('FlightPage', () => {
       expect(summaryRows()[0]).toEqual(['Airline', 'Island Hopper Air']);
     });
 
-    it('one source of truth: Edit details puts the form value back in the input', async () => {
+    it('one source of truth: Back to flight details puts the form value back in the input', async () => {
       fillValid();
       continueButton().click();
       await settle();
-      button('Edit details').click();
+      button('Back to flight details').click();
       await settle();
       expect(field('airline').value).toBe('  American Airlines ');
     });
@@ -318,15 +441,15 @@ describe('FlightPage', () => {
 
     continueButton().click();
     await settle();
-    expect(heading().textContent).toBe('Check your details');
-    expect(el.querySelector('.review-warning')!.textContent).toContain(
+    expect(heading().textContent).toBe('Review your flight details');
+    expect(el.querySelector('.rows .wmsg')!.textContent).toContain(
       'If your booking shows both, you can continue.',
     );
   });
 
   it('a warning shows after leaving the field and does not block Continue', async () => {
     fillValid();
-    type('arrivalDate', '2098-05-01'); // before "today"
+    type('arrivalDate', '2098-05-31'); // the day before "today"
     await settle();
     expect(el.querySelector('#arrivalDate-warning')).toBeNull(); // not while still typing
 
@@ -341,8 +464,8 @@ describe('FlightPage', () => {
 
     continueButton().click();
     await settle();
-    expect(heading().textContent).toBe('Check your details');
-    expect(el.querySelector('.review-warning')!.textContent).toContain('This date is in the past.');
+    expect(heading().textContent).toBe('Review your flight details');
+    expect(el.querySelector('.rows .wmsg')!.textContent).toContain('This date is in the past.');
   });
 
   it('valid Continue: the review shows the normalized values that will be sent and takes focus', async () => {
@@ -350,27 +473,28 @@ describe('FlightPage', () => {
     continueButton().click();
     await settle();
 
-    expect(heading().textContent).toBe('Check your details');
+    expect(heading().textContent).toBe('Review your flight details');
     expect(document.activeElement).toBe(heading());
     expect(title()).toBe(REVIEW_TITLE);
     expect(summaryRows()).toEqual([
       ['Airline', 'American Airlines'],
       ['Flight number', 'AA 1234'],
-      ['Arrival', 'Thursday, January 15, 2099 2:30 PM local time'],
-      ['People', '2'],
+      ['Arrival date', 'Thursday, January 15, 2099'],
+      ['Arrival time', '2:30 PM local time'],
+      ['Travelers', '2 people'],
       ['Comments', 'Not provided'],
     ]);
-    expect(el.querySelector('.review-warning')).toBeNull();
+    expect(el.querySelector('.rows .wmsg')).toBeNull();
   });
 
-  it('Edit details returns to the form with every entry kept and focus on the heading', async () => {
+  it('Back to flight details returns to the form with every entry kept and focus on the heading', async () => {
     fillValid();
     type('comments', 'Traveling with an infant');
     continueButton().click();
     await settle();
     expect(summaryRows().at(-1)).toEqual(['Comments', 'Traveling with an infant']);
 
-    button('Edit details').click();
+    button('Back to flight details').click();
     await settle();
     expect(heading().textContent).toBe('Your arrival flight');
     expect(document.activeElement).toBe(heading());
@@ -391,7 +515,7 @@ describe('FlightPage', () => {
     expect(heading().textContent).toBe('Your arrival flight');
     expect(el.querySelector('.sum')).toBeNull();
     expect(el.querySelector('#numOfGuests-error')!.textContent).toContain(
-      'Number of people must be a whole number, like 2',
+      'Number of travelers must be a whole number, like 2',
     );
   });
 
@@ -417,7 +541,7 @@ describe('FlightPage', () => {
         'Enter the airline',
         'Enter your arrival date',
         'Enter your arrival time',
-        'Enter the number of people',
+        'Enter the number of travelers',
       ]);
     });
 
@@ -432,7 +556,7 @@ describe('FlightPage', () => {
     it('a valid field made invalid shows its error only after the guest leaves it', async () => {
       fillValid();
       type('numOfGuests', '');
-      continueButton().click(); // only "Enter the number of people"
+      continueButton().click(); // only "Enter the number of travelers"
       await settle();
       type('flightNumber', 'AA/1');
       await settle();
@@ -453,17 +577,17 @@ describe('FlightPage', () => {
       type('numOfGuests', '0');
       continueButton().click();
       await settle();
-      expect(errorText('numOfGuests')).toContain('Number of people must be 1 or more');
+      expect(errorText('numOfGuests')).toContain('Number of travelers must be 1 or more');
 
       type('numOfGuests', '12');
       await settle();
       expect(errorText('numOfGuests')).toBeNull();
       expect(el.querySelector('#numOfGuests-warning')!.textContent).toContain(
-        "That's a large group. Check the number of people on this flight.",
+        "That's a large group. Check the number of travelers on this flight.",
       );
     });
 
-    it('when every error is fixed the summary and the "Error:" title prefix go away', async () => {
+    it('when every error is fixed: no error is left on screen, the box says what to do next', async () => {
       continueButton().click();
       await settle();
       expect(title()).toBe(`Error: ${FLIGHT_TITLE}`);
@@ -471,7 +595,95 @@ describe('FlightPage', () => {
       await settle();
       expect(el.querySelector('[aria-labelledby=error-summary-title]')).toBeNull();
       expect(el.querySelectorAll('.err')).toHaveLength(0);
+      expect(el.querySelector('.alert.error')).toBeNull();
+      expect(el.querySelector('.alert.ok')!.textContent!.trim()).toBe(
+        'Select Review flight details to check them.',
+      );
       expect(title()).toBe(FLIGHT_TITLE);
+    });
+
+    it('the summary and the form card keep their heights while errors are fixed, so nothing moves', async () => {
+      // jsdom has no layout: stand in for the heights measured after Continue
+      const height = vi
+        .spyOn(HTMLElement.prototype, 'offsetHeight', 'get')
+        .mockImplementation(function (this: HTMLElement) {
+          return this.classList.contains('card') ? 1200 : 180;
+        });
+      try {
+        continueButton().click();
+        await settle();
+        const box = () => el.querySelector<HTMLElement>('.summary-space')!;
+        const card = () => el.querySelector<HTMLElement>('.card')!;
+        expect(box().style.minHeight).toBe('180px');
+        expect(card().style.minHeight).toBe('1200px');
+        type('airline', 'Delta Air Lines');
+        await settle();
+        expect(summaryLinks()).not.toContain('Enter the airline');
+        expect(errorText('airline')).toBeNull();
+        expect(box().style.minHeight).toBe('180px');
+        expect(card().style.minHeight).toBe('1200px');
+      } finally {
+        height.mockRestore();
+      }
+    });
+
+    describe('every error fixed: the held summary space', () => {
+      let scrollY: ReturnType<typeof vi.spyOn>;
+      let scrollBy: ReturnType<typeof vi.spyOn>;
+      beforeEach(async () => {
+        // jsdom has no layout: summary 180 px, and the field 126 px higher once the space goes
+        vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(180);
+        const space = () => el.querySelector<HTMLElement>('.summary-space');
+        vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(
+          () => ({ top: space()?.style.minHeight ? 300 : 174 }) as DOMRect,
+        );
+        scrollY = vi.spyOn(window, 'scrollY', 'get');
+        scrollBy = vi.spyOn(window, 'scrollBy').mockImplementation(() => undefined);
+        continueButton().click();
+        await settle();
+      });
+      afterEach(() => vi.restoreAllMocks());
+      const space = () => el.querySelector<HTMLElement>('.summary-space')!;
+      const fixLast = async () => {
+        fillValid();
+        field('numOfGuests').focus();
+        await settle();
+      };
+
+      it('is given back when the page can scroll up by as much, keeping the field in place', async () => {
+        scrollY.mockReturnValue(500);
+        await fixLast();
+        expect(scrollBy).toHaveBeenCalledExactlyOnceWith(0, -126);
+        expect(space().style.minHeight).toBe('0px');
+        expect(el.querySelector('.alert.ok')).not.toBeNull();
+      });
+
+      it('stays, blank, until the next Continue when the page cannot scroll that far', async () => {
+        scrollY.mockReturnValue(100);
+        await fixLast();
+        expect(scrollBy).not.toHaveBeenCalled();
+        expect(space().style.minHeight).toBe('180px');
+      });
+
+      it('is not touched while any error is left', async () => {
+        scrollY.mockReturnValue(500);
+        type('airline', 'Delta Air Lines');
+        await settle();
+        expect(scrollBy).not.toHaveBeenCalled();
+        expect(space().style.minHeight).toBe('180px');
+      });
+    });
+
+    it('the next Continue measures the summary again, and a valid Continue closes it', async () => {
+      continueButton().click();
+      await settle();
+      fillValid();
+      continueButton().click();
+      await settle();
+      expect(heading().textContent).toBe('Review your flight details');
+      button('Back to flight details').click();
+      await settle();
+      expect(el.querySelector('.alert')).toBeNull();
     });
   });
 
@@ -494,5 +706,168 @@ describe('FlightPage', () => {
     type('comments', 'a'.repeat(3000));
     await settle();
     expect(el.querySelector('#comments-counter')!.textContent).toBe('2,000 characters too many');
+  });
+
+  describe('travelers stepper', () => {
+    const add = () => el.querySelector<HTMLButtonElement>('[aria-label="Add a traveler"]')!;
+    const remove = () => el.querySelector<HTMLButtonElement>('[aria-label="Remove a traveler"]')!;
+    const live = () => el.querySelector('[aria-live=polite]')!.textContent!.trim();
+
+    it('empty: + gives 1, − does nothing; the box stays editable', async () => {
+      expect(remove().getAttribute('aria-disabled')).toBe('true');
+      expect(add().hasAttribute('aria-disabled')).toBe(false);
+      remove().click();
+      await settle();
+      expect(field('numOfGuests').value).toBe('');
+      add().click();
+      await settle();
+      expect(field('numOfGuests').value).toBe('1');
+      expect(live()).toBe('1 traveler');
+      expect(remove().getAttribute('aria-disabled')).toBe('true'); // never below 1
+    });
+
+    it('counts up and down from a typed number, with no maximum', async () => {
+      type('numOfGuests', ' 02 ');
+      await settle();
+      add().click();
+      await settle();
+      expect(field('numOfGuests').value).toBe('3');
+      expect(live()).toBe('3 travelers');
+      type('numOfGuests', '99');
+      add().click();
+      await settle();
+      expect(field('numOfGuests').value).toBe('100');
+      remove().click();
+      await settle();
+      expect(field('numOfGuests').value).toBe('99');
+    });
+
+    it('leaves text it cannot count alone, so the guest sees and fixes it', async () => {
+      type('numOfGuests', 'two');
+      await settle();
+      add().click();
+      remove().click();
+      await settle();
+      expect(field('numOfGuests').value).toBe('two');
+      expect(add().getAttribute('aria-disabled')).toBe('true');
+    });
+
+    it('a press marks the field as used, so a large group warns at once', async () => {
+      type('numOfGuests', '10');
+      add().click();
+      await settle();
+      expect(el.querySelector('#numOfGuests-warning')?.textContent).toContain('large group');
+    });
+  });
+
+  it('tells the header when signing out would clear entries: typed values or review', async () => {
+    const entries = TestBed.inject(UnsavedEntries);
+    expect(entries.present()).toBe(false);
+    type('comments', '   ');
+    await settle();
+    expect(entries.present()).toBe(false); // blank is nothing to lose
+    type('airline', 'Delta');
+    await settle();
+    expect(entries.present()).toBe(true);
+    fillValid();
+    continueButton().click();
+    await settle();
+    expect(heading().textContent).toBe('Review your flight details');
+    expect(entries.present()).toBe(true);
+    fixture.destroy();
+    expect(entries.present()).toBe(false);
+  });
+
+  describe('review: its own history entry, Change buttons, warnings under their rows', () => {
+    const location = () => TestBed.inject(Location);
+    const toReview = async () => {
+      fillValid();
+      continueButton().click();
+      await settle();
+      expect(heading().textContent).toBe('Review your flight details');
+    };
+
+    it('opening review adds ?step=review; browser Back shows the form with every entry kept', async () => {
+      await toReview();
+      expect(location().path()).toBe('/?step=review');
+      location().back();
+      await settle();
+      expect(heading().textContent).toBe('Your arrival flight');
+      expect(document.activeElement).toBe(heading());
+      expect(title()).toBe(FLIGHT_TITLE);
+      expect(field('flightNumber').value).toBe(' aa  1234 ');
+    });
+
+    it('Forward shows review again from the current values', async () => {
+      await toReview();
+      location().back();
+      await settle();
+      type('flightNumber', 'AA 99');
+      location().forward();
+      await settle();
+      expect(heading().textContent).toBe('Review your flight details');
+      expect(summaryRows()[1]).toEqual(['Flight number', 'AA 99']);
+      expect(title()).toBe(REVIEW_TITLE);
+    });
+
+    it('Forward after a field became invalid: the form, with its error summary', async () => {
+      await toReview();
+      location().back();
+      await settle();
+      type('arrivalTime', '');
+      location().forward();
+      await settle();
+      expect(heading().textContent).toBe('Your arrival flight');
+      expect(summaryLinks()).toEqual(['Enter your arrival time']);
+    });
+
+    it('Back to flight details goes back through history, so Forward returns to review', async () => {
+      await toReview();
+      button('Back to flight details').click();
+      await settle();
+      expect(location().path()).toBe('/');
+      expect(heading().textContent).toBe('Your arrival flight');
+    });
+
+    it('each Change button names its field and returns to it, with the entries kept', async () => {
+      await toReview();
+      const changes = [...el.querySelectorAll('.rows .change button')].map((b) =>
+        b.textContent!.replace(/\s+/g, ' ').trim(),
+      );
+      expect(changes).toEqual([
+        'Change airline',
+        'Change flight number',
+        'Change arrival date',
+        'Change arrival time',
+        'Change travelers',
+        'Change comments',
+      ]);
+      button('Change flight number').click();
+      await settle();
+      expect(heading().textContent).toBe('Your arrival flight');
+      expect(document.activeElement).toBe(field('flightNumber'));
+      type('flightNumber', 'AA 77');
+      continueButton().click();
+      await settle();
+      expect(summaryRows()[1]).toEqual(['Flight number', 'AA 77']);
+    });
+
+    it('each warning sits under its own row; the airline mismatch under the flight number', async () => {
+      fillValid();
+      type('airline', 'Delta');
+      type('arrivalDate', '2098-05-31');
+      type('numOfGuests', '14');
+      continueButton().click();
+      await settle();
+      const warningsIn = (label: string) =>
+        [...el.querySelectorAll('.rows > div')]
+          .find((row) => row.querySelector('dt')!.textContent!.trim() === label)!
+          .querySelectorAll('.wmsg').length;
+      expect(warningsIn('Airline')).toBe(0);
+      expect(warningsIn('Flight number')).toBe(1);
+      expect(warningsIn('Arrival date')).toBe(1);
+      expect(warningsIn('Travelers')).toBe(1);
+      expect(el.querySelectorAll('.rows .wmsg')).toHaveLength(3); // each once
+    });
   });
 });

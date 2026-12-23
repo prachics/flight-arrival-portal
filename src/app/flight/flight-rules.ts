@@ -26,9 +26,19 @@ export interface FieldMessage {
 export const LIMITS = { airline: 100, flightNumber: 10, comments: 1000, counterFrom: 900 };
 export const LARGE_GROUP = 10;
 
-/** Trim, upper-case and collapse runs of whitespace. Hyphens, single spaces and leading zeros stay. */
+/**
+ * A label copied from a booking: "Flight", "Flight number" or "Flight no.", then an optional "#" or
+ * ":". "NO" counts only with a "." or a following "#" or ":", because NO is also an airline code
+ * ("Flight NO 123"). Stripped only when something follows, so "FLIGHT" alone is still refused.
+ */
+const FLIGHT_LABEL = /^FLIGHT(?: ?(?:NUMBER|NO\.|NO(?= ?[#:])))? ?[#:]? ?(?=\S)/;
+
+/**
+ * Trim, upper-case, collapse runs of whitespace and drop a leading "Flight" label. Hyphens, single
+ * spaces and leading zeros stay.
+ */
 export function normalizeFlightNumber(value: string): string {
-  return value.trim().toUpperCase().replace(/\s+/g, ' ');
+  return value.trim().toUpperCase().replace(/\s+/g, ' ').replace(FLIGHT_LABEL, '');
 }
 
 /** Some browsers can report seconds ("14:30:00"); the contract value is "HH:mm". */
@@ -52,8 +62,19 @@ export function isRealDate(value: string): boolean {
   return year >= 1 && daysInMonth !== undefined && day >= 1 && day <= daysInMonth;
 }
 
-/** Hard errors, at most one per field, in form order. An empty list means the form can continue. */
-export function flightErrors(v: FlightFormValue): FieldMessage[] {
+/** "2027-01-10" → "2027-01-09". */
+function dayBefore(date: string): string {
+  const d = new Date(`${date}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - 1);
+  return d.toISOString().slice(0, 10);
+}
+
+/**
+ * Hard errors, at most one per field, in form order. An empty list means the form can continue.
+ * With `today` (the guest's local date), a date before yesterday is refused: the guest hasn't
+ * landed yet. Yesterday is allowed because the destination may be a day behind the guest.
+ */
+export function flightErrors(v: FlightFormValue, today?: string): FieldMessage[] {
   const errors: FieldMessage[] = [];
   const add = (field: FlightField, message: string) => errors.push({ field, message });
 
@@ -73,14 +94,16 @@ export function flightErrors(v: FlightFormValue): FieldMessage[] {
 
   if (!v.arrivalDate) add('arrivalDate', 'Enter your arrival date');
   else if (!isRealDate(v.arrivalDate)) add('arrivalDate', 'Arrival date must be a real date');
+  else if (today && v.arrivalDate < dayBefore(today))
+    add('arrivalDate', "Arrival date can't be in the past");
 
   if (!TIME.test(v.arrivalTime)) add('arrivalTime', 'Enter your arrival time');
 
   const guests = v.numOfGuests.trim();
-  if (!guests) add('numOfGuests', 'Enter the number of people');
+  if (!guests) add('numOfGuests', 'Enter the number of travelers');
   else if (!WHOLE_NUMBER.test(guests) || !Number.isSafeInteger(Number(guests)))
-    add('numOfGuests', 'Number of people must be a whole number, like 2');
-  else if (Number(guests) < 1) add('numOfGuests', 'Number of people must be 1 or more');
+    add('numOfGuests', 'Number of travelers must be a whole number, like 2');
+  else if (Number(guests) < 1) add('numOfGuests', 'Number of travelers must be 1 or more');
 
   if (v.comments.trim().length > LIMITS.comments)
     add('comments', 'Comments must be 1,000 characters or fewer');
@@ -94,7 +117,7 @@ export function flightErrors(v: FlightFormValue): FieldMessage[] {
  * date checks are advisory only.
  */
 export function flightWarnings(v: FlightFormValue, today: string): FieldMessage[] {
-  const invalid = new Set(flightErrors(v).map((e) => e.field));
+  const invalid = new Set(flightErrors(v, today).map((e) => e.field));
   const warnings: FieldMessage[] = [];
   const add = (field: FlightField, message: string) => {
     if (!invalid.has(field)) warnings.push({ field, message });
@@ -114,7 +137,7 @@ export function flightWarnings(v: FlightFormValue, today: string): FieldMessage[
     add('arrivalDate', 'This date is more than a year away. Check the year.');
 
   if (Number(v.numOfGuests.trim()) > LARGE_GROUP)
-    add('numOfGuests', "That's a large group. Check the number of people on this flight.");
+    add('numOfGuests', "That's a large group. Check the number of travelers on this flight.");
 
   return warnings;
 }

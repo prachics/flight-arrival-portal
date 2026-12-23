@@ -11,6 +11,7 @@ import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angula
 import { Title } from '@angular/platform-browser';
 import { Router } from '@angular/router';
 import { signInErrorMessage } from '../auth-errors';
+import { loadFlightPage } from '../../page-load';
 import { AuthService } from '../auth.service';
 
 type Field = 'email' | 'password';
@@ -74,6 +75,9 @@ export class SignIn {
     this.title.setTitle(SIGN_IN_TITLE);
 
     this.busy.set(true);
+    // Start downloading the form now, alongside the sign-in request, so it is usually ready by the
+    // time sign-in succeeds. A failure here is handled when the page is opened (see PageLoad).
+    loadFlightPage().catch(() => undefined);
     try {
       await this.auth.signIn(email.value, password.value);
       await this.router.navigateByUrl('/flight', { replaceUrl: true });

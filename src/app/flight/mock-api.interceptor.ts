@@ -8,7 +8,7 @@ import { NEVER, Observable, map, timer } from 'rxjs';
 
 /** Same-origin placeholder used by the development and uat builds instead of the real endpoint. */
 export const MOCK_CHALLENGE_URL = '/mock-api/flightInfoChallenge';
-export const MOCK_DELAY_MS = 1500; // long enough to see the "Submitting…" state
+export const MOCK_DELAY_MS = 1500; // long enough to see the "Sending…" state
 
 type Scenario = { status: number; body: string } | 'error' | 'timeout';
 

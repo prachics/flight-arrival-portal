@@ -14,6 +14,8 @@ import { firebaseConfig } from './firebase-config';
 export interface AuthBackend {
   authStateReady(): Promise<void>;
   currentUid(): string | null;
+  /** The signed-in guest's own email, shown discreetly in the header. */
+  currentEmail(): string | null;
   onUidChange(listener: (uid: string | null) => void): void;
   signIn(email: string, password: string): Promise<void>;
   signOut(): Promise<void>;
@@ -31,6 +33,7 @@ function createFirebaseAuthBackend(): AuthBackend {
   return {
     authStateReady: () => auth.authStateReady(),
     currentUid: () => auth.currentUser?.uid ?? null,
+    currentEmail: () => auth.currentUser?.email ?? null,
     onUidChange: (listener) => {
       onAuthStateChanged(auth, (user) => listener(user?.uid ?? null));
     },

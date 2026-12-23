@@ -45,4 +45,4 @@
 
 - The list always opens below the input; it does not flip above it. On a phone its height is fitted to the space above the keyboard (`visualViewport`), at least 3 rows, and the page scrolls to show it.
 - The list opens once the guest types; an empty field shows no list.
-- The initial bundle is about 2.5 kB under the 500 kB warning budget. The budget is unchanged. If later work exceeds it, loading the flight page on demand (a lazy route) would move this code out of the initial bundle.
+- The flight page, including Angular Aria, is loaded on demand (a lazy route, B0), so its code is not in the first download: production initial 438.36 kB (114.61 kB transferred) instead of 499.32 kB; the flight page is a separate 64.43 kB (16.40 kB). The 500 kB budget is unchanged. A failed download is recovered without loops (`page-load.ts`; see docs/design/README.md, Refresh and navigation).

@@ -34,10 +34,11 @@ jobs:
         run: |
           cp src/environments/challenge.local.example.ts src/environments/challenge.local.ts
           npm run build:prod
+      # Every output file, the lazy flight page included.
       - name: Production bundle calls the real endpoint and contains no mock, demo or e2e code
         run: |
           grep -rq 'https://us-central1-crm-sdk.cloudfunctions.net/flightInfoChallenge' dist/flight-arrival-portal/browser
-          if grep -rlE 'Demo mode|mock-api|mock-token|e2e-api|e2e-placeholder|demo-flight-e2e|127\.0\.0\.1:9099' dist/flight-arrival-portal/browser; then
+          if grep -rlE 'Demo mode|mock-api|mock-token|e2e-api|e2e-placeholder|demo-flight-e2e|demo-api-key|127\.0\.0\.1:9099|example\.test|Synthetic-' dist/flight-arrival-portal/browser; then
             echo "::error::Mock, demo or e2e code is in the production bundle"
             exit 1
           fi

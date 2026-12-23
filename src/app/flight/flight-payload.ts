@@ -1,3 +1,4 @@
+import { listedAirlineName } from './airlines';
 import { FlightFormValue, normalizeFlightNumber, normalizeTime } from './flight-rules';
 
 /** The request body for the challenge endpoint, exactly as specified. */
@@ -17,7 +18,7 @@ export interface FlightInfoPayload {
  */
 export function toPayload(v: FlightFormValue): FlightInfoPayload {
   const payload: FlightInfoPayload = {
-    airline: v.airline.trim(),
+    airline: listedAirlineName(v.airline) ?? v.airline.trim(),
     arrivalDate: v.arrivalDate,
     arrivalTime: normalizeTime(v.arrivalTime),
     flightNumber: normalizeFlightNumber(v.flightNumber),

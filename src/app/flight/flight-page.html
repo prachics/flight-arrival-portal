@@ -2,17 +2,28 @@
 <p class="visually-hidden" aria-live="polite">{{ announcement() }}</p>
 
 @if (step() === 'form') {
-  <div class="with-aside">
-    <div class="card">
-      <ol class="steps" aria-label="Progress">
-        <li class="cur" aria-current="step"><span class="dot">1</span>Flight</li>
-        <li><span class="dot">2</span>Review</li>
-        <li><span class="dot">3</span>Done</li>
-      </ol>
-      <h1 tabindex="-1" #heading>Your arrival flight</h1>
+  <ol class="steps" aria-label="Progress">
+    <li class="cur" aria-current="step"><span class="dot">1</span>Flight details</li>
+    <li><span class="dot">2</span>Review</li>
+    <li><span class="dot">3</span>Done</li>
+  </ol>
+  <div class="page-head">
+    <h1 tabindex="-1" #heading>Your arrival flight</h1>
+    <p class="lead">It takes about a minute. You can check everything before it's sent.</p>
+  </div>
 
-      @if (errors().length) {
-        <div class="alert error" tabindex="-1" aria-labelledby="error-summary-title" #summary>
+  <!-- The space keeps its height (heldHeights), so fixing a field moves nothing; the box fits its text. -->
+  @if (summaryOpen()) {
+    <div class="summary-space" [style.min-height.px]="heldHeights()?.summary">
+      <div
+        class="alert"
+        [class.error]="errors().length"
+        [class.ok]="!errors().length"
+        tabindex="-1"
+        [attr.aria-labelledby]="errors().length ? 'error-summary-title' : null"
+        #summary
+      >
+        @if (errors().length) {
           <svg class="i" aria-hidden="true"><use href="#alert" /></svg>
           <div>
             <h2 id="error-summary-title">There is a problem</h2>
@@ -26,181 +37,221 @@
               }
             </ul>
           </div>
-        </div>
-      }
+        } @else {
+          <svg class="i" aria-hidden="true"><use href="#check" /></svg>
+          <p>Select Review flight details to check them.</p>
+        }
+      </div>
+    </div>
+  }
 
-      <p class="lead">
+  <!-- Where to find the details only: each rule about the fields is stated once, beside its field. -->
+  <details class="help-card">
+    <summary>
+      <svg class="i" aria-hidden="true"><use href="#help" /></svg>Need help finding your flight
+      details?<svg class="i chev" aria-hidden="true"><use href="#chev" /></svg>
+    </summary>
+    <div class="body">
+      <p>Look in your airline's booking confirmation email or app.</p>
+      <p>Still stuck? Contact your vacation representative.</p>
+    </div>
+  </details>
+
+  <form
+    class="card"
+    [style.min-height.px]="heldHeights()?.card"
+    #formCard
+    [formGroup]="form"
+    (ngSubmit)="continue()"
+    (focusout)="onFocusOut($event)"
+    novalidate
+  >
+    <div class="group">
+      <h2>
+        <svg class="i" aria-hidden="true"><use href="#landing" /></svg>Flight information
+      </h2>
+      <p class="group-intro">
         Enter the flight that <b>lands at your vacation destination</b>. If you have a connection,
         enter the last flight.
       </p>
-
-      <!-- Narrow screens: the guide sits before the fields, collapsed. Wide screens use the side panel. -->
-      <details class="guide">
-        <summary>Where to find these details</summary>
-        <ng-container [ngTemplateOutlet]="guide" />
-      </details>
-
-      <form [formGroup]="form" (ngSubmit)="continue()" (focusout)="onFocusOut($event)" novalidate>
-        <div class="row2">
-          <div class="field">
-            <label for="airline">Airline</label>
-            <p class="hint" id="airline-hint">
-              Start typing to see suggestions. Not listed? Just type the airline name.
-            </p>
-            <!-- Angular Aria combobox. It writes the input's value, so the form control is bound one
+      <div class="row2">
+        <div class="field">
+          <label for="airline">Airline</label>
+          <p class="hint" id="airline-hint">Not listed? Type the full airline name.</p>
+          <!-- Angular Aria combobox. It writes the input's value, so the form control is bound one
                  way in and updated from its output, never through formControlName as well. -->
-            <div class="combo">
-              <input
-                id="airline"
-                class="input"
-                type="text"
-                autocomplete="off"
-                spellcheck="false"
-                ngCombobox
-                #airlineCombobox="ngCombobox"
-                [value]="value().airline"
-                (valueChange)="onAirlineInput($event)"
-                (blur)="form.controls.airline.markAsTouched()"
-                [class.invalid]="errorFor('airline')"
-                [attr.aria-invalid]="errorFor('airline') ? true : null"
-                [attr.aria-describedby]="describedBy('airline')"
-              />
-              <ng-template ngComboboxPopup [combobox]="airlineCombobox">
-                <div
-                  class="combo-list"
-                  ngListbox
-                  ngComboboxWidget
-                  #airlineList="ngListbox"
-                  aria-label="Airline suggestions"
-                  focusMode="activedescendant"
-                  selectionMode="explicit"
-                  [tabindex]="-1"
-                  [activeDescendant]="airlineList.activeDescendant()"
-                  [(value)]="airlineSelected"
-                  (click)="commitAirline()"
-                  (keydown.enter)="commitAirline()"
-                >
-                  @for (airline of airlineMatches(); track airline.code) {
-                    <div
-                      class="combo-option"
-                      ngOption
-                      [value]="airline.name"
-                      [label]="airline.name"
-                    >
-                      <span>{{ airline.name }}</span><span class="code"
-                        ><span class="visually-hidden">, code </span>{{ airline.code }}</span
-                      >
-                    </div>
-                  }
-                </div>
-              </ng-template>
-            </div>
-            @if (errorFor('airline'); as message) {
-              <p class="err" id="airline-error">
-                <svg class="i" aria-hidden="true"><use href="#alert" /></svg>
-                <span><span class="visually-hidden">Error: </span>{{ message }}</span>
-              </p>
-            }
-          </div>
-
-          <div class="field">
-            <label for="flightNumber">Flight number</label>
-            <p class="hint" id="flightNumber-hint">Shown on your booking, e.g. AA1234</p>
+          <div class="combo">
             <input
-              id="flightNumber"
+              id="airline"
               class="input"
               type="text"
-              formControlName="flightNumber"
               autocomplete="off"
-              autocapitalize="characters"
               spellcheck="false"
-              [class.invalid]="errorFor('flightNumber')"
-              [attr.aria-invalid]="errorFor('flightNumber') ? true : null"
-              [attr.aria-describedby]="describedBy('flightNumber')"
+              ngCombobox
+              #airlineCombobox="ngCombobox"
+              [value]="value().airline"
+              (valueChange)="onAirlineInput($event)"
+              (blur)="form.controls.airline.markAsTouched()"
+              [class.invalid]="errorFor('airline')"
+              [attr.aria-invalid]="errorFor('airline') ? true : null"
+              [attr.aria-describedby]="describedBy('airline')"
             />
-            @if (errorFor('flightNumber'); as message) {
-              <p class="err" id="flightNumber-error">
-                <svg class="i" aria-hidden="true"><use href="#alert" /></svg>
-                <span><span class="visually-hidden">Error: </span>{{ message }}</span>
-              </p>
-            }
-            @if (warningFor('flightNumber'); as message) {
-              <p class="wmsg" id="flightNumber-warning">
-                <svg class="i" aria-hidden="true"><use href="#warn" /></svg>
-                <span><span class="visually-hidden">Warning: </span>{{ message }}</span>
-              </p>
-            }
+            <ng-template ngComboboxPopup [combobox]="airlineCombobox">
+              <div
+                class="combo-list"
+                ngListbox
+                ngComboboxWidget
+                #airlineList="ngListbox"
+                aria-label="Airline suggestions"
+                focusMode="activedescendant"
+                selectionMode="explicit"
+                [tabindex]="-1"
+                [class.navigated]="airlineNavigated()"
+                [activeDescendant]="airlineNavigated() ? airlineList.activeDescendant() : undefined"
+                [(value)]="airlineSelected"
+                (click)="commitAirline()"
+                (keydown.enter)="commitAirline()"
+              >
+                @for (airline of airlineMatches(); track airline.code) {
+                  <div class="combo-option" ngOption [value]="airline.name" [label]="airline.name">
+                    <span>{{ airline.name }}</span><span class="code"
+                      ><span class="visually-hidden">, code </span>{{ airline.code }}</span
+                    >
+                  </div>
+                }
+              </div>
+            </ng-template>
           </div>
-        </div>
-        <!-- About both fields above, so it sits under the pair (full width on desktop). -->
-        @if (pairWarning(); as message) {
-          <p class="wmsg pair" id="match-warning">
-            <svg class="i" aria-hidden="true"><use href="#warn" /></svg>
-            <span><span class="visually-hidden">Warning: </span>{{ message }}</span>
-          </p>
-        }
-
-        <div class="row2">
-          <div class="field">
-            <label for="arrivalDate">Arrival date</label>
-            <p class="hint" id="arrivalDate-hint">
-              The date you land. On an overnight flight, this may be the day after you leave.
+          @if (errorFor('airline'); as message) {
+            <p class="err" id="airline-error">
+              <svg class="i" aria-hidden="true"><use href="#alert" /></svg>
+              <span><span class="visually-hidden">Error: </span>{{ message }}</span>
             </p>
-            <input
-              id="arrivalDate"
-              class="input"
-              type="date"
-              formControlName="arrivalDate"
-              [class.empty]="!form.controls.arrivalDate.value"
-              [class.invalid]="errorFor('arrivalDate')"
-              [attr.aria-invalid]="errorFor('arrivalDate') ? true : null"
-              [attr.aria-describedby]="describedBy('arrivalDate')"
-            />
-            @if (errorFor('arrivalDate'); as message) {
-              <p class="err" id="arrivalDate-error">
-                <svg class="i" aria-hidden="true"><use href="#alert" /></svg>
-                <span><span class="visually-hidden">Error: </span>{{ message }}</span>
-              </p>
-            }
-            @if (warningFor('arrivalDate'); as message) {
-              <p class="wmsg" id="arrivalDate-warning">
-                <svg class="i" aria-hidden="true"><use href="#warn" /></svg>
-                <span><span class="visually-hidden">Warning: </span>{{ message }}</span>
-              </p>
-            }
-          </div>
-
-          <div class="field">
-            <label for="arrivalTime">Arrival time</label>
-            <p class="hint" id="arrivalTime-hint">
-              The scheduled arrival time on your booking, in local time at the airport where you
-              land
-            </p>
-            <input
-              id="arrivalTime"
-              class="input"
-              type="time"
-              formControlName="arrivalTime"
-              [class.empty]="!form.controls.arrivalTime.value"
-              [class.invalid]="errorFor('arrivalTime')"
-              [attr.aria-invalid]="errorFor('arrivalTime') ? true : null"
-              [attr.aria-describedby]="describedBy('arrivalTime')"
-            />
-            @if (errorFor('arrivalTime'); as message) {
-              <p class="err" id="arrivalTime-error">
-                <svg class="i" aria-hidden="true"><use href="#alert" /></svg>
-                <span><span class="visually-hidden">Error: </span>{{ message }}</span>
-              </p>
-            }
-          </div>
+          }
         </div>
 
         <div class="field">
-          <label for="numOfGuests">Number of people</label>
-          <p class="hint" id="numOfGuests-hint">Everyone arriving on this flight, including you</p>
+          <label for="flightNumber">Flight number</label>
+          <p class="hint" id="flightNumber-hint">As shown on your booking, like AA1234.</p>
+          <input
+            id="flightNumber"
+            class="input"
+            type="text"
+            formControlName="flightNumber"
+            autocomplete="off"
+            autocapitalize="characters"
+            spellcheck="false"
+            [class.invalid]="errorFor('flightNumber')"
+            [attr.aria-invalid]="errorFor('flightNumber') ? true : null"
+            [attr.aria-describedby]="describedBy('flightNumber')"
+          />
+          @if (errorFor('flightNumber'); as message) {
+            <p class="err" id="flightNumber-error">
+              <svg class="i" aria-hidden="true"><use href="#alert" /></svg>
+              <span><span class="visually-hidden">Error: </span>{{ message }}</span>
+            </p>
+          }
+          @if (warningFor('flightNumber'); as message) {
+            <p class="wmsg" id="flightNumber-warning">
+              <svg class="i" aria-hidden="true"><use href="#warn" /></svg>
+              <span
+                ><span class="visually-hidden">Warning: </span>{{ message }}
+                @if (prefixed(); as suggestion) {
+                  <button type="button" class="link-btn inline" (click)="usePrefixed(suggestion)">
+                    Use {{ suggestion }}
+                  </button>
+                }
+              </span>
+            </p>
+          }
+        </div>
+      </div>
+      <!-- About both fields above, so it sits under the pair (full width on desktop). -->
+      @if (pairWarning(); as message) {
+        <p class="wmsg pair" id="match-warning">
+          <svg class="i" aria-hidden="true"><use href="#warn" /></svg>
+          <span><span class="visually-hidden">Warning: </span>{{ message }}</span>
+        </p>
+      }
+
+      <div class="row2">
+        <div class="field">
+          <label for="arrivalDate">Arrival date</label>
+          <p class="hint" id="arrivalDate-hint">
+            The day you land. After an overnight flight, this may be the day after you leave.
+          </p>
+          <input
+            id="arrivalDate"
+            class="input"
+            type="date"
+            formControlName="arrivalDate"
+            [class.empty]="!form.controls.arrivalDate.value"
+            [class.invalid]="errorFor('arrivalDate')"
+            [attr.aria-invalid]="errorFor('arrivalDate') ? true : null"
+            [attr.aria-describedby]="describedBy('arrivalDate')"
+          />
+          @if (errorFor('arrivalDate'); as message) {
+            <p class="err" id="arrivalDate-error">
+              <svg class="i" aria-hidden="true"><use href="#alert" /></svg>
+              <span><span class="visually-hidden">Error: </span>{{ message }}</span>
+            </p>
+          }
+          @if (warningFor('arrivalDate'); as message) {
+            <p class="wmsg" id="arrivalDate-warning">
+              <svg class="i" aria-hidden="true"><use href="#warn" /></svg>
+              <span><span class="visually-hidden">Warning: </span>{{ message }}</span>
+            </p>
+          }
+        </div>
+
+        <div class="field">
+          <label for="arrivalTime">Arrival time</label>
+          <p class="hint" id="arrivalTime-hint">
+            The scheduled time, in local time where you land.
+          </p>
+          <input
+            id="arrivalTime"
+            class="input"
+            type="time"
+            formControlName="arrivalTime"
+            [class.empty]="!form.controls.arrivalTime.value"
+            [class.invalid]="errorFor('arrivalTime')"
+            [attr.aria-invalid]="errorFor('arrivalTime') ? true : null"
+            [attr.aria-describedby]="describedBy('arrivalTime')"
+          />
+          @if (errorFor('arrivalTime'); as message) {
+            <p class="err" id="arrivalTime-error">
+              <svg class="i" aria-hidden="true"><use href="#alert" /></svg>
+              <span><span class="visually-hidden">Error: </span>{{ message }}</span>
+            </p>
+          }
+        </div>
+      </div>
+    </div>
+
+    <div class="group">
+      <h2>
+        <svg class="i" aria-hidden="true"><use href="#users" /></svg>Travelers
+      </h2>
+      <div class="field">
+        <label for="numOfGuests">Number of travelers</label>
+        <p class="hint" id="numOfGuests-hint">Include yourself and everyone traveling with you.</p>
+        <!-- The box is the value that counts; the buttons only change it. aria-disabled, not
+             disabled, so focus stays on a button that reaches its limit. -->
+        <div class="stepper">
+          <button
+            type="button"
+            class="step-btn"
+            aria-label="Remove a traveler"
+            aria-controls="numOfGuests"
+            [attr.aria-disabled]="guestStep(-1) === null || null"
+            (click)="stepGuests(-1)"
+          >
+            <svg class="i" aria-hidden="true"><use href="#minus" /></svg>
+          </button>
           <input
             id="numOfGuests"
-            class="input narrow"
+            class="input"
             type="text"
             inputmode="numeric"
             formControlName="numOfGuests"
@@ -209,68 +260,196 @@
             [attr.aria-invalid]="errorFor('numOfGuests') ? true : null"
             [attr.aria-describedby]="describedBy('numOfGuests')"
           />
-          @if (errorFor('numOfGuests'); as message) {
-            <p class="err" id="numOfGuests-error">
-              <svg class="i" aria-hidden="true"><use href="#alert" /></svg>
-              <span><span class="visually-hidden">Error: </span>{{ message }}</span>
-            </p>
-          }
-          @if (warningFor('numOfGuests'); as message) {
-            <p class="wmsg" id="numOfGuests-warning">
-              <svg class="i" aria-hidden="true"><use href="#warn" /></svg>
-              <span><span class="visually-hidden">Warning: </span>{{ message }}</span>
-            </p>
-          }
+          <button
+            type="button"
+            class="step-btn"
+            aria-label="Add a traveler"
+            aria-controls="numOfGuests"
+            [attr.aria-disabled]="guestStep(1) === null || null"
+            (click)="stepGuests(1)"
+          >
+            <svg class="i" aria-hidden="true"><use href="#plus" /></svg>
+          </button>
         </div>
-
-        <div class="field">
-          <label for="comments">Comments <span class="opt">(optional)</span></label>
-          <p class="hint" id="comments-hint">
-            Anything we should know, like an infant, extra luggage or mobility help. Don't include
-            passport numbers, payment details or medical information.
+        @if (errorFor('numOfGuests'); as message) {
+          <p class="err" id="numOfGuests-error">
+            <svg class="i" aria-hidden="true"><use href="#alert" /></svg>
+            <span><span class="visually-hidden">Error: </span>{{ message }}</span>
           </p>
-          <textarea
-            id="comments"
-            class="input"
-            rows="4"
-            formControlName="comments"
-            [class.invalid]="errorFor('comments')"
-            [attr.aria-invalid]="errorFor('comments') ? true : null"
-            [attr.aria-describedby]="describedBy('comments')"
-          ></textarea>
-          @if (showCounter()) {
-            <p class="counter" id="comments-counter">{{ counterText() }}</p>
-          }
-          @if (errorFor('comments'); as message) {
-            <p class="err" id="comments-error">
-              <svg class="i" aria-hidden="true"><use href="#alert" /></svg>
-              <span><span class="visually-hidden">Error: </span>{{ message }}</span>
-            </p>
-          }
-        </div>
-
-        <button type="submit" class="btn primary continue">Continue</button>
-      </form>
+        }
+        @if (warningFor('numOfGuests'); as message) {
+          <p class="wmsg" id="numOfGuests-warning">
+            <svg class="i" aria-hidden="true"><use href="#warn" /></svg>
+            <span><span class="visually-hidden">Warning: </span>{{ message }}</span>
+          </p>
+        }
+      </div>
     </div>
 
-    <aside class="aside" aria-labelledby="help-title">
-      <h2 id="help-title">Where to find this</h2>
-      <ng-container [ngTemplateOutlet]="guide" />
-    </aside>
+    <div class="group">
+      <div class="field">
+        <label for="comments">Additional comments <span class="opt">(optional)</span></label>
+        <p class="hint" id="comments-hint">
+          Anything we should know, like an infant, extra luggage or mobility help. Don't include
+          passport numbers, payment details or medical information.
+        </p>
+        <textarea
+          id="comments"
+          class="input"
+          rows="3"
+          formControlName="comments"
+          [class.invalid]="errorFor('comments')"
+          [attr.aria-invalid]="errorFor('comments') ? true : null"
+          [attr.aria-describedby]="describedBy('comments')"
+        ></textarea>
+        @if (showCounter()) {
+          <p class="counter" id="comments-counter">{{ counterText() }}</p>
+        }
+        @if (errorFor('comments'); as message) {
+          <p class="err" id="comments-error">
+            <svg class="i" aria-hidden="true"><use href="#alert" /></svg>
+            <span><span class="visually-hidden">Error: </span>{{ message }}</span>
+          </p>
+        }
+      </div>
+    </div>
+
+    <button type="submit" class="btn primary submit-row">
+      Review flight details<svg class="i" aria-hidden="true"><use href="#arrow" /></svg>
+    </button>
+  </form>
+} @else if (step() === 'review') {
+  <ol class="steps" aria-label="Progress">
+    <li class="done">
+      <span class="dot"
+        ><svg class="i" aria-hidden="true"><use href="#check" /></svg></span
+      >Flight details<span class="visually-hidden"> (completed)</span>
+    </li>
+    <li class="cur" aria-current="step"><span class="dot">2</span>Review</li>
+    <li><span class="dot">3</span>Done</li>
+  </ol>
+  <div class="page-head">
+    <h1 tabindex="-1" #heading>Review your flight details</h1>
+    @if (retryWarning()) {
+      <p class="lead">
+        You've already tried to send your details once. Check them again before you send them.
+      </p>
+    } @else {
+      <p class="lead">
+        Check that these details match your booking. Nothing is sent until you select Confirm and
+        send.
+      </p>
+    }
   </div>
 
-  <ng-template #guide>
-    <ul>
-      <li>Your airline booking confirmation email or app.</li>
-      <li>The flight number is the airline code and a number, like AA1234.</li>
-      <li>Use your <b>last</b> flight if you have a connection.</li>
-      <li>On an overnight flight, use the date you <b>land</b>.</li>
-      <li>
-        Arrival time is the <b>scheduled</b> arrival time on your booking, in <b>local time</b> at
-        the airport where you land.
-      </li>
-    </ul>
-    <p><b>Need help?</b> Contact your vacation representative.</p>
+  @if (retryWarning()) {
+    <div class="alert warning">
+      <svg class="i" aria-hidden="true"><use href="#warn" /></svg>
+      <div>
+        <h2>Your earlier attempt may have been received</h2>
+        <p>
+          If you send again, your details may be sent twice. If you're not sure, contact your
+          vacation representative first.
+        </p>
+      </div>
+    </div>
+  }
+
+  <div class="card">
+    @if (payload(); as p) {
+      <!-- One row per field: exactly what will be sent, its warnings under it, and a way back to it. -->
+      <dl class="rows">
+        <ng-container
+          [ngTemplateOutlet]="row"
+          [ngTemplateOutletContext]="{ label: 'Airline', field: 'airline', value: p.airline }"
+        />
+        <ng-container
+          [ngTemplateOutlet]="row"
+          [ngTemplateOutletContext]="{
+            label: 'Flight number',
+            field: 'flightNumber',
+            value: p.flightNumber,
+          }"
+        />
+        <ng-container
+          [ngTemplateOutlet]="row"
+          [ngTemplateOutletContext]="{
+            label: 'Arrival date',
+            field: 'arrivalDate',
+            value: formatDate(p.arrivalDate),
+          }"
+        />
+        <ng-container
+          [ngTemplateOutlet]="row"
+          [ngTemplateOutletContext]="{
+            label: 'Arrival time',
+            field: 'arrivalTime',
+            value: formatTime(p.arrivalTime) + ' local time',
+          }"
+        />
+        <ng-container
+          [ngTemplateOutlet]="row"
+          [ngTemplateOutletContext]="{
+            label: 'Travelers',
+            field: 'numOfGuests',
+            value: p.numOfGuests + (p.numOfGuests === 1 ? ' person' : ' people'),
+          }"
+        />
+        <ng-container
+          [ngTemplateOutlet]="row"
+          [ngTemplateOutletContext]="{
+            label: 'Comments',
+            field: 'comments',
+            value: p.comments ?? 'Not provided',
+            plain: true,
+          }"
+        />
+      </dl>
+    }
+
+    <div class="review-actions">
+      <!-- Same button while sending, so focus stays on it; aria-disabled keeps it focusable. -->
+      <button
+        type="button"
+        class="btn primary"
+        [class.busy]="submission.inFlight()"
+        [attr.aria-disabled]="submission.inFlight() || null"
+        (click)="confirm()"
+      >
+        @if (submission.inFlight()) {
+          <span class="spinner" aria-hidden="true"></span>Sending…
+        } @else {
+          Confirm and send
+        }
+      </button>
+      @if (submission.inFlight()) {
+        <p class="small sending">{{ sendingText }}</p>
+      } @else {
+        <button type="button" class="link-btn" (click)="edit()">Back to flight details</button>
+      }
+    </div>
+  </div>
+
+  <ng-template #row let-label="label" let-field="field" let-value="value" let-plain="plain">
+    <div>
+      <dt>{{ label }}</dt>
+      <dd [class.plain]="plain">
+        {{ value }}
+        @for (message of reviewWarningsFor(field); track message) {
+          <p class="wmsg">
+            <svg class="i" aria-hidden="true"><use href="#warn" /></svg>
+            <span><span class="visually-hidden">Warning: </span>{{ message }}</span>
+          </p>
+        }
+      </dd>
+      @if (!submission.inFlight()) {
+        <dd class="change">
+          <button type="button" class="link-btn" (click)="edit(field)">
+            Change<span class="visually-hidden"> {{ label.toLowerCase() }}</span>
+          </button>
+        </dd>
+      }
+    </div>
   </ng-template>
 } @else {
   <div class="card">
@@ -279,7 +458,7 @@
         <li class="done">
           <span class="dot"
             ><svg class="i" aria-hidden="true"><use href="#check" /></svg></span
-          >Flight<span class="visually-hidden"> (completed)</span>
+          >Flight details<span class="visually-hidden"> (completed)</span>
         </li>
         <li class="cur" aria-current="step"><span class="dot">2</span>Review</li>
         <li><span class="dot">3</span>Done</li>
@@ -287,69 +466,6 @@
     }
 
     @switch (step()) {
-      @case ('review') {
-        <h1 tabindex="-1" #heading>Check your details</h1>
-        @if (retryWarning()) {
-          <p class="lead">
-            You've already tried to send your details once. Check them again before you send them.
-          </p>
-        } @else {
-          <p class="lead">
-            Make sure everything matches your booking. Your details are not sent until you select
-            Confirm and send.
-          </p>
-        }
-
-        @if (retryWarning()) {
-          <div class="alert warning">
-            <svg class="i" aria-hidden="true"><use href="#warn" /></svg>
-            <div>
-              <h2>Your earlier attempt may have been received</h2>
-              <p>
-                If you send again, your details may be sent twice. If you're not sure, contact your
-                vacation representative first.
-              </p>
-            </div>
-          </div>
-        }
-
-        @if (payload(); as p) {
-          <ng-container
-            [ngTemplateOutlet]="rows"
-            [ngTemplateOutletContext]="{ $implicit: p, all: true }"
-          />
-        }
-
-        @for (message of reviewWarnings(); track message) {
-          <p class="wmsg review-warning">
-            <svg class="i" aria-hidden="true"><use href="#warn" /></svg>
-            <span><span class="visually-hidden">Warning: </span>{{ message }}</span>
-          </p>
-        }
-
-        <div class="actions">
-          <!-- Same button while sending, so focus stays on it; aria-disabled keeps it focusable. -->
-          <button
-            type="button"
-            class="btn primary"
-            [class.busy]="submission.inFlight()"
-            [attr.aria-disabled]="submission.inFlight() || null"
-            (click)="confirm()"
-          >
-            @if (submission.inFlight()) {
-              <span class="spinner" aria-hidden="true"></span>Submitting…
-            } @else {
-              Confirm and send
-            }
-          </button>
-          @if (submission.inFlight()) {
-            <p class="small sending">{{ sendingText }}</p>
-          } @else {
-            <button type="button" class="btn secondary" (click)="edit()">Edit details</button>
-          }
-        </div>
-      }
-
       @case ('success') {
         <div class="hero">
           <span class="ok"
@@ -491,8 +607,8 @@
   </div>
 }
 
-<!-- Review shows every field; outcome screens show the four key rows, success adds comments if given. -->
-<ng-template #rows let-p let-all="all" let-comments="comments">
+<!-- Outcome screens show the four key rows; success adds comments if given. -->
+<ng-template #rows let-p let-comments="comments">
   <dl class="sum">
     <div>
       <dt>
@@ -517,11 +633,11 @@
     </div>
     <div>
       <dt>
-        <svg class="i" aria-hidden="true"><use href="#users" /></svg>People
+        <svg class="i" aria-hidden="true"><use href="#users" /></svg>Travelers
       </dt>
       <dd>{{ p.numOfGuests }}</dd>
     </div>
-    @if (all || (comments && p.comments)) {
+    @if (comments && p.comments) {
       <div>
         <dt>
           <svg class="i" aria-hidden="true"><use href="#note" /></svg>Comments

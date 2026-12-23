@@ -6,6 +6,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { FakeAuthBackend } from '../testing/fake-auth-backend';
 import { App } from './app';
+import { routerFeatures } from './app.config';
 import { routes } from './app.routes';
 import { AUTH_BACKEND } from './auth/auth-backend';
 import { FlightSubmission } from './flight/flight-submission';
@@ -28,14 +29,16 @@ describe('App: sign-in and protected route', () => {
   };
   const heading = () => el.querySelector('h1')?.textContent?.trim();
   const signOutButton = () =>
-    [...el.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Sign out');
+    [...el.querySelectorAll<HTMLButtonElement>('header button')].find(
+      (b) => b.textContent?.trim() === 'Sign out',
+    );
 
   beforeEach(async () => {
     fake = new FakeAuthBackend();
     TestBed.configureTestingModule({
       providers: [
         { provide: AUTH_BACKEND, useValue: fake },
-        provideRouter(routes),
+        provideRouter(routes, ...routerFeatures),
         provideLocationMocks(),
         provideHttpClient(),
         provideHttpClientTesting(),
@@ -66,7 +69,7 @@ describe('App: sign-in and protected route', () => {
     fake.becomeReady(null);
     await open('/flight');
     expect(router.url).toBe('/sign-in');
-    expect(heading()).toBe('Welcome! Let us know when you arrive');
+    expect(heading()).toBe('Share your arrival details');
     expect(signOutButton()).toBeUndefined();
   });
 
@@ -113,7 +116,7 @@ describe('App: sign-in and protected route', () => {
     await settle();
 
     expect(router.url).toBe('/sign-in');
-    expect(heading()).toBe('Welcome! Let us know when you arrive');
+    expect(heading()).toBe('Share your arrival details');
   });
 
   it('fresh browser session (no saved sign-in) starts at sign-in', async () => {
@@ -138,6 +141,20 @@ describe('App: sign-in and protected route', () => {
     expect(router.url).toBe('/flight');
     expect(heading()).toBe('Your arrival flight');
     expect(signOutButton()).toBeDefined();
+    expect(el.querySelector('header .who')?.textContent?.trim()).toBe(
+      'Signed in as guest@example.com',
+    );
+  });
+
+  it('the account line shows only while signed in, and goes with sign-out', async () => {
+    fake.email = 'restored@example.com';
+    fake.becomeReady('uid-1');
+    await open('/flight');
+    expect(el.querySelector('header .who')?.textContent).toContain('restored@example.com');
+
+    signOutButton()!.click();
+    await settle();
+    expect(el.querySelector('header .who')).toBeNull();
   });
 
   it('mock builds show the demo banner (tests run with the development environment)', async () => {
@@ -146,6 +163,76 @@ describe('App: sign-in and protected route', () => {
     expect(el.querySelector('.demo-banner')?.textContent?.trim()).toBe(
       'Demo mode: nothing you submit is sent.',
     );
+  });
+
+  describe('sign-out with entries on the form', () => {
+    const dialog = () => el.querySelector<HTMLDialogElement>('dialog')!;
+    const dialogButton = (name: string) =>
+      [...dialog().querySelectorAll('button')].find((b) => b.textContent?.trim() === name)!;
+    // jsdom has no modal dialogs: stand in for the browser's open and close.
+    beforeEach(() => {
+      HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
+        this.open = true;
+      };
+      HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) {
+        this.open = false;
+      };
+    });
+    const typeAirline = async () => {
+      fake.email = 'guest@example.com';
+      fake.becomeReady('uid-1');
+      await open('/flight');
+      const airline = el.querySelector<HTMLInputElement>('#airline')!;
+      airline.value = 'Delta';
+      airline.dispatchEvent(new Event('input'));
+      await settle();
+    };
+
+    it('asks first; Stay signed in keeps the guest and their entries', async () => {
+      await typeAirline();
+      signOutButton()!.click();
+      await settle();
+      expect(dialog().open).toBe(true);
+      expect(dialog().textContent).toContain("You're signed in as guest@example.com.");
+      expect(dialog().textContent).toContain('will be cleared');
+      expect(dialogButton('Stay signed in').hasAttribute('autofocus')).toBe(true);
+      expect(fake.signOutCalls).toBe(0);
+
+      dialogButton('Stay signed in').click();
+      await settle();
+      expect(dialog().open).toBe(false);
+      expect(fake.signOutCalls).toBe(0);
+      expect(el.querySelector<HTMLInputElement>('#airline')!.value).toBe('Delta');
+    });
+
+    it('Sign out in the dialog signs out and returns to sign-in', async () => {
+      await typeAirline();
+      signOutButton()!.click();
+      await settle();
+      dialogButton('Sign out').click();
+      await settle();
+      expect(dialog().open).toBe(false);
+      expect(fake.signOutCalls).toBe(1);
+      expect(router.url).toBe('/sign-in');
+    });
+
+    it('an empty form signs out at once, without asking', async () => {
+      fake.becomeReady('uid-1');
+      await open('/flight');
+      signOutButton()!.click();
+      await settle();
+      expect(dialog().open).toBe(false);
+      expect(fake.signOutCalls).toBe(1);
+    });
+
+    it('signed out elsewhere while it is open: the dialog closes', async () => {
+      await typeAirline();
+      signOutButton()!.click();
+      await settle();
+      fake.emit(null);
+      await settle();
+      expect(dialog().open).toBe(false);
+    });
   });
 
   it('Sign out is disabled while a submission is in flight', async () => {

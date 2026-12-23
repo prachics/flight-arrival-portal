@@ -40,6 +40,17 @@ describe('SignIn', () => {
     await fixture.whenStable();
   });
 
+  it('says which details to use before the fields, also while errors are shown', async () => {
+    const hint = () =>
+      [...el.querySelectorAll('p')].find((p) => p.textContent?.includes('you were given'))!;
+    const before = (node: Node) =>
+      !!(node.compareDocumentPosition(input('email')) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(hint().textContent!.trim()).toBe('Use the email and password you were given.');
+    expect(before(hint())).toBe(true);
+    await submit(); // empty: the error summary replaces the introduction
+    expect(before(hint())).toBe(true);
+  });
+
   it('empty submit: lists both errors, focuses the summary, prefixes the title, sends nothing', async () => {
     await submit();
 
@@ -114,5 +125,17 @@ describe('SignIn', () => {
     await settle();
     expect(input('password').type).toBe('text');
     expect(toggle.getAttribute('aria-pressed')).toBe('true');
+    expect(toggle.getAttribute('aria-label')).toBe('Show password'); // the state is aria-pressed
+    expect(toggle.querySelector('use')!.getAttribute('href')).toBe('#eyeoff');
+  });
+
+  it('help sits after Sign in, and the checklist names what to have ready', () => {
+    const help = el.querySelector('.help-line')!;
+    expect(help.textContent).toContain('Need help signing in?');
+    expect(
+      submitButton().compareDocumentPosition(help) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(el.querySelector('#ready-title')?.textContent).toBe('Have these details ready');
+    expect(el.querySelectorAll('.ready li')).toHaveLength(3);
   });
 });

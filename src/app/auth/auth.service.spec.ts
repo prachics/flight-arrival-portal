@@ -38,6 +38,17 @@ describe('AuthService', () => {
     expect(service.uid()).toBeNull();
   });
 
+  it("email: the signed-in guest's, restored with the session, null after sign-out", async () => {
+    fake.email = 'guest@example.com';
+    fake.becomeReady('uid-1');
+    await service.whenReady();
+    expect(service.email()).toBe('guest@example.com');
+    await service.signOut();
+    expect(service.email()).toBeNull();
+    await service.signIn('next@example.com', 'x');
+    expect(service.email()).toBe('next@example.com');
+  });
+
   it('a different user signing in clears the previous guest data', () => {
     fake.emit('uid-1');
     sessionStorage.setItem('fap.submission', '{}');

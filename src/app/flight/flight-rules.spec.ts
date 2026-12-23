@@ -35,7 +35,7 @@ describe('flightErrors', () => {
       { field: 'flightNumber', message: 'Enter your flight number' },
       { field: 'arrivalDate', message: 'Enter your arrival date' },
       { field: 'arrivalTime', message: 'Enter your arrival time' },
-      { field: 'numOfGuests', message: 'Enter the number of people' },
+      { field: 'numOfGuests', message: 'Enter the number of travelers' },
     ]);
   });
 
@@ -87,12 +87,12 @@ describe('flightErrors', () => {
   it('number of people: whole numbers of 1 or more, with surrounding spaces and leading zeros allowed', () => {
     for (const numOfGuests of ['1', ' 2 ', '02', '250'])
       expect(errorsFor({ numOfGuests }), numOfGuests).toEqual([]);
-    expect(errorsFor({ numOfGuests: '0' })).toEqual(['Number of people must be 1 or more']);
-    expect(errorsFor({ numOfGuests: '000' })).toEqual(['Number of people must be 1 or more']);
+    expect(errorsFor({ numOfGuests: '0' })).toEqual(['Number of travelers must be 1 or more']);
+    expect(errorsFor({ numOfGuests: '000' })).toEqual(['Number of travelers must be 1 or more']);
   });
 
   it('number of people: rejects other numeric formats and unsafe integers', () => {
-    const notWhole = 'Number of people must be a whole number, like 2';
+    const notWhole = 'Number of travelers must be a whole number, like 2';
     for (const numOfGuests of [
       '1.5',
       '2.0',
@@ -124,6 +124,16 @@ describe('flightWarnings (never errors)', () => {
     expect(warningsFor({})).toEqual([]);
   });
 
+  it('past date: before yesterday is an error only when today is given', () => {
+    expect(flightErrors({ ...valid, arrivalDate: '2027-01-08' }, TODAY)).toEqual([
+      { field: 'arrivalDate', message: "Arrival date can't be in the past" },
+    ]);
+    expect(flightErrors({ ...valid, arrivalDate: '2027-01-09' }, TODAY)).toEqual([]);
+    expect(flightErrors({ ...valid, arrivalDate: '2027-01-01' }, '2027-01-02')).toEqual([]);
+    expect(flightErrors({ ...valid, arrivalDate: '2026-12-30' }, '2027-01-01')).toHaveLength(1);
+    expect(warningsFor({ arrivalDate: '2027-01-08' })).toEqual([]); // the error, never both
+  });
+
   it('past date: the day before today warns, today does not', () => {
     expect(warningsFor({ arrivalDate: '2027-01-09' })).toEqual([
       'This date is in the past. Check your arrival date.',
@@ -148,7 +158,7 @@ describe('flightWarnings (never errors)', () => {
   it('large group: 10 is fine, 11 warns', () => {
     expect(warningsFor({ numOfGuests: '10' })).toEqual([]);
     expect(warningsFor({ numOfGuests: '11' })).toEqual([
-      "That's a large group. Check the number of people on this flight.",
+      "That's a large group. Check the number of travelers on this flight.",
     ]);
   });
 
@@ -180,6 +190,27 @@ describe('normalizing', () => {
     expect(normalizeFlightNumber(' aa  1234 ')).toBe('AA 1234');
     expect(normalizeFlightNumber('ba-0012')).toBe('BA-0012');
     expect(normalizeFlightNumber('u2\t2451')).toBe('U2 2451');
+  });
+
+  it('flight number: drops a leading "Flight" label copied from a booking, and nothing else', () => {
+    expect(normalizeFlightNumber('Flight 1234')).toBe('1234');
+    expect(normalizeFlightNumber('flight  DL 123')).toBe('DL 123');
+    expect(normalizeFlightNumber('Flight number: AA1234')).toBe('AA1234');
+    expect(normalizeFlightNumber('Flight No. 88')).toBe('88');
+    expect(normalizeFlightNumber('Flight no: 88')).toBe('88');
+    expect(normalizeFlightNumber('Flight #UA 9')).toBe('UA 9');
+    expect(normalizeFlightNumber('FlightDL123')).toBe('DL123');
+    // NO is also an airline code: kept unless written as a label ("No." or "No:")
+    expect(normalizeFlightNumber('Flight NO 123')).toBe('NO 123');
+    expect(normalizeFlightNumber('Flight')).toBe('FLIGHT'); // nothing follows: still refused
+    expect(normalizeFlightNumber('DL FLIGHT 1')).toBe('DL FLIGHT 1'); // only a leading label
+  });
+
+  it('"Flight 1234" is accepted: the label no longer counts towards the 10-character limit', () => {
+    expect(errorsFor({ flightNumber: 'Flight 1234' })).toEqual([]);
+    expect(errorsFor({ flightNumber: 'Flight' })).toEqual([
+      'Flight number must include at least one number',
+    ]);
   });
 
   it('time: drops seconds, leaves other values alone', () => {
